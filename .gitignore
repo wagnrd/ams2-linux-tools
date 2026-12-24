@@ -20,6 +20,7 @@ venv/
 node_modules/
 
 # Build outputs
+target/
 build/
 dist/
 out/

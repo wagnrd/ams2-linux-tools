@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = ["core", "gui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+
+# D1 constraint: gtk-rs crates stay on 0.x with breaking changes between
+# minors — pin exact versions when `gui` gains its GTK dependency (needs
+# gtk4/libadwaita dev libraries on the build host; see docs/03-domain-notes.md).
+# gtk4 = "0.11"
+# libadwaita = "0.9"
+
+[workspace.lints.rust]
+# D1 rationale: memory safety is why this project chose Rust over C. Our own
+# code must not contain `unsafe`; relaxing this requires a recorded decision
+# (docs/04-open-decisions.md).
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+# Defaults for now; tighten during Phase 2 (docs/01-project-structure.md).

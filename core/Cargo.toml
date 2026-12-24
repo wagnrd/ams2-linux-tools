@@ -1,0 +1,12 @@
+[package]
+name = "ams2-tools-core"
+description = "Domain logic for ams2-tools: AMS2/Steam/Proton path discovery, archive extraction, ReShade and mod operations. All P1–P5 safety invariants (docs/02-invariants.md) live and are tested here."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

@@ -16,10 +16,47 @@ Working knowledge about the domain. Every fact is tagged per invariant I3:
   Heroic). `[assumed]`
 - Primary mod distribution channel: RaceDepartment (AMS2CM's official docs live there).
   `[verified]` — linked from the AMS2CM README.
-- Mod formats & install locations (game dir vs. user Documents inside the prefix;
-  archive types such as `.mas`): `[needs-verification]` — research task R1. This is the
-  single most important unknown for the future mod manager.
-- User-data location ("My Documents" equivalent) inside a Proton prefix: `[needs-verification]` — R1.
+- Game dir layout: `[verified 2026-12-24 — inspected on this machine]`
+  `~/.local/share/Steam/steamapps/common/Automobilista 2/` root holds `Audio/`, `GUI/`,
+  `Languages/`, `Movies/`, `Pakfiles/`, `Pakfiles.x64/`, `Render/`, `Resources/`,
+  `Settings/`, `Support/`, `TextureOverrides/`, `TOCFiles/`, `UserData/`, `Vehicles/`,
+  `x64/`, plus loose `AMS2.exe` / `AMS2AVX.exe` (the AVX2 build; AMS2CM's config uses
+  `AMS2AVX` as the process name). Content is **packed**:
+  `Pakfiles/{TRACKS,VEHICLES,CROWDS,PITSTOPS,DRIVERS,DIR,SCRIPTS}/` holds ~4,000
+  `.bff` files (proprietary container, magic `PAK`+space); `Vehicles/` holds only loose
+  `Textures/`. **Naming trap:** `Resources/*.pak` are CEF/Chromium resource packs, *not*
+  game content — never conflate the two `.pak`/`.bff` families in code or docs.
+- Mod formats — **resolved 2026-12-24 by the game's own bundled documentation**
+  (`UserData/Mods/README.txt`, shipped inside the game): `[verified]`. The official
+  mechanism is the **ModFile**: each mod is a uniquely-named directory (ideally
+  alphanumeric, no spaces) under the *game install's* `UserData/Mods/`, containing a
+  ModFile XML (required `Name` field; optional `DisplayName`, currently unused by the
+  client) plus supporting files `vehiclelist.lst` (vehicles to load, "just as it would be
+  if it was appended to the games main lst via bootfiles") and `driveline.rg` (extra
+  driveline records); optional readme/changelog/paint templates are recommended.
+  `UserData/Mods/Example.zip` is the shipped template (a plain zip whose top folder
+  mirrors game-tree layout: `GUI/`, `Pakfiles/`, `Vehicles/`,
+  `UserData/Mods/<modid>/`). Consequence for us: **the game natively scans
+  `UserData/Mods/` — a Linux-native mod manager is file placement + XML generation, no
+  registry/Wine needed** (feeds D2/R2). Whether in-the-wild mods are always plain zips:
+  `[needs-verification]` (AMS2CM's ArchiveInstaller wraps libarchive, i.e. it accepts
+  more than zip — confirm what real packs use).
+- "Bootfiles" concept — **resolved 2026-12-24** (same README): bootfiles are Reiza's
+  *legacy* manual mechanism (users appending to content lists / driveline files across
+  game versions); the ModFile system exists precisely "to remove the need of users to
+  install bootfiles and maintain content lists and driveline files across game versions."
+  A clean install contains **no loose** `vehiclelist.lst` / `tracklist.lst` /
+  `driveline.rg` anywhere in the game dir (verified by full-tree find) — base lists are
+  internal/packed. AMS2CM's `GeneratedBootfilesInstaller` generates its own combined
+  lists; whether that is still required alongside native ModFile support is an open R1
+  question.
+- User-data location ("My Documents" equivalent) inside a Proton prefix:
+  `<prefix>/drive_c/users/steamuser/Documents/Automobilista 2/`. `[verified 2026-12-24 on
+  this machine]` — contains `savegame/`, `workshop/`, `ugc/`, `records/`, `log/`,
+  `graphicsconfigdx11.xml`, `ffb_custom_settings.txt`, `triplescreensettings.xml`. Internal
+  layout still needs mapping (R1). The `graphicsconfigdx11.xml` filename hints the guest
+  graphics API is Direct3D 11 — relevant to the ReShade-flavor question (R2);
+  `[needs-verification]`.
 
 ## ReShade on Linux
 
@@ -36,9 +73,17 @@ Working knowledge about the domain. Every fact is tagged per invariant I3:
 
 ## Steam / Proton mechanics
 
-- Steam Proton prefixes live at `<steam>/steamapps/compatdata/<appid>/` (path shape
-  depends on the Steam client generation). `[assumed]` — confirm exact current layout in R1;
-  invariant P3 requires us to resolve this at runtime anyway.
+- Steam Proton prefixes live at `<steam>/steamapps/compatdata/<appid>/`. `[verified
+  2026-12-24 on this machine]` — `~/.local/share/Steam/steamapps/compatdata/1066890/`
+  exists with `pfx/` (standard `drive_c/users/steamuser/` layout plus `system.reg` /
+  `userdef.reg` / `user.reg`) alongside `pfx.lock`, `config_info`, `tracked_files`,
+  `upscaler_files`, `version`. Path shape is confirmed **for this client generation only** —
+  invariant P3 still requires runtime resolution (other clients/versions may differ).
+- `~/.local/share/Steam/steamapps/libraryfolders.vdf` exists and maps app 1066890 →
+  `/home/wagnrd/.local/share/Steam`. `[verified 2026-12-24]` — AMS2CM's `Steam.cs`
+  discovery pattern (parse `libraryfolders.vdf`, find the app's library, use its path)
+  ports to Linux as-is; the Windows registry half of that class is irrelevant to us.
+  P3 still requires runtime resolution (flatpak/snap Steam and other clients may differ).
 - Compatibility-tool selection (Proton vs. Proton-GE vs. custom) changes prefix behavior
   and available overrides (`WINEDLLOVERRIDES`, env vars). `[assumed]`
 - Steam "verify integrity" / game updates replace files in the game directory → mods and
@@ -72,6 +117,24 @@ GitHub API tree listing]`. Concepts observed in file names (their *semantics* ar
 - Tests in `tests/Core.Tests/` mirror `src/Core/` — the fixture pattern to copy for our
   fake-prefix tests.
 
+Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
+
+- App config is YAML (`src/Shared/Config.yaml`): `Game.SteamId/Path/ProcessName`
+  (process `AMS2AVX`) and `ModInstall.ExcludedFromConfig` — glob patterns excluding
+  specific files (e.g. an IndyCar `.crd`) from the manager's reconciliation.
+- `ArchiveInstaller` wraps **libarchive** (LibArchive.Net) with large streaming buffers
+  (8 MiB blocks, 128 MiB copy) — mod archives are generic archive containers; our `core`
+  should use equivalent streaming extraction (zip crate / libarchive bindings) with the
+  same P1/P2 hardening (path traversal, symlinks, size bombs).
+- `BaseModInstaller`: glob-matcher-driven file selection + staging root + post-processing
+  hooks; `ConfigEntries` (crd/trd/driveline records) is combined across mods — `.crd`/
+  `.trd` semantics still `[needs-verification]` (likely per-vehicle setup/record files).
+- `ReconciliationAction`: package identity model = name, optional version hash,
+  dependency set, install time, install state, installed-files set, shadowed-by set —
+  the closest existing design to our P1/P2/P4 state persistence; study before designing.
+- `PrefixBootfilesNaming`: bootfile packages are identified by a configurable name
+  prefix; the generated combined list package is `<prefix>_generated`.
+
 ## Rust GTK toolchain — surveyed 2026-12-24
 
 - `gtk4-rs`: bindings at 0.11.x (0.11.5 shipped Sept 2026), MIT-licensed; the official
@@ -86,10 +149,53 @@ GitHub API tree listing]`. Concepts observed in file names (their *semantics* ar
 
 ## Dev environment (this machine, 2026-12-24)
 
-`[verified]` Present: git. Absent: cargo/rustc/rustup, flatpak, wine, pkg-config/GTK4
-dev headers. Prerequisites before the scaffold (first code change): rustup (Rust
-toolchain) and flatpak + the GNOME runtime; wine only if R2 concludes AMS2 needs registry
-access (it may not — see the ReShade section above).
+- **Rust toolchain: installed 2026-12-24** `[verified]` via the official rustup script
+  (chosen over distro packaging: user-scoped, no sudo, canonical, version-managed):
+  rustc/cargo **1.101.0** stable + rustfmt + clippy, in `~/.cargo` + `~/.rustup`.
+  `findmnt` confirms `$HOME` is a bind mount of the host's btrfs subvolume
+  (`/dev/nvme0n1p3[/home00/wagnrd]`) — so this install *is* also a host install and
+  survives the sandbox. Owner requirement (2026-12-24): **the host stays the canonical
+  build/run environment**; the sandbox is for research and check-only work.
+- **Sandbox link limitation** `[verified 2026-12-24]`: the agent sandbox (Freedesktop
+  SDK 26.08 base) has **no C toolchain** (no cc/gcc/clang, no `libgcc_s`, no `crt1.o`),
+  so linking gnu-target binaries fails inside it even with `rust-lld` (`unable to find
+  library -lgcc_s`). Inside the sandbox: `cargo check` / `clippy` / `fmt` /
+  `check --all-targets` work (no linking required); `cargo build` / `cargo test` must
+  run on the host. The workspace scaffold (2026-12-24) passes check/clippy/fmt
+  in-sandbox; the first `cargo test` run belongs on the host.
+- **Still absent (host-side; needs owner action):** flatpak + the GNOME runtime/SDK (D4
+  packaging and the GTK build loop), GTK4/libadwaita dev headers for building `gui/`
+  outside the sandbox (dnf-based hosts: `gtk4-devel libadwaita-devel`, or build inside
+  `org.gnome.Sdk`), wine only if R2 concludes AMS2 needs registry access (it may not —
+  see the ReShade section above and the ModFile finding: native mod install needs no
+  registry at all).
+
+### The agent's sandbox (OpenCode runs as a Flatpak app)
+
+The coding agent itself runs sandboxed as Flatpak app `ai.opencode.opencode`
+(`container=flatpak`, runtime `org.freedesktop.Platform/26.08`). `[verified 2026-12-24]`
+
+- **Home is fully shared read/write** (`filesystems=home`): from inside the sandbox the real
+  `~/.local/share/Steam` (incl. the AMS2 appmanifest and the `compatdata/1066890` prefix)
+  and all other home content are directly observable — no escape needed for R1/R3 research.
+- **Network egress is allowed** from inside the sandbox.
+- **The `flatpak` CLI is absent inside the sandbox** (hence the note above); the host has
+  it — the agent app is itself flatpak-distributed.
+- **`flatpak-spawn --host` escapes to the real host** (the app's manifest grants
+  `org.freedesktop.Flatpak=talk`): `[verified 2026-12-24]` — host PID 1 is `systemd`
+  with ~663 processes, vs. `bwrap` / ~19 inside. This reaches anything outside `$HOME`
+  (system paths, host services).
+
+**Which situation gets what:**
+
+- *Agent research / scoping (now):* shared home + network suffice for essentially every
+  AMS2/Steam/Proton question; prefer those paths. The host escape is a fallback for
+  host-side facts only (host packages, system services) — use sparingly, read-only where
+  possible.
+- *Shipped ams2-tools:* the product's own Flatpak manifest is part of the product surface —
+  declare only permissions the tool truly needs and document them (see the D4 constraint
+  and trap 5 in `02-invariants.md`). Shipped code must **never** depend on
+  `flatpak-spawn --host` or any other host escape.
 
 ## Reference implementations
 
@@ -107,10 +213,16 @@ task, not yet scheduled.
 
 ## Research backlog
 
-- **R1 — AMS2 ground truth:** ~~AppID~~ **done 2026-12-24: 1066890**; AMS2CM source map
-  started (see "AMS2CM source map" above). Still open: game dir layout; user-data dir;
-  mod archive formats; what a mod install actually touches (incl. the "bootfiles" concept);
-  behavior across game updates.
+- **R1 — AMS2 ground truth:** ~~AppID~~ **done: 1066890**; ~~user-data dir~~ **done**;
+  ~~game dir layout~~ **done 2026-12-24** (packed `.bff` content; CEF `.pak` trap);
+  ~~mod formats~~ **done 2026-12-24** — official ModFile system from the game's own
+  `UserData/Mods/README.txt`; ~~bootfiles~~ **resolved: legacy mechanism superseded by
+  ModFile**. Still open: whether AMS2CM-style generated bootfiles are needed alongside
+  native ModFile support; `.crd`/`.trd` file semantics; archive formats used by
+  in-the-wild mods (zip confirmed for the shipped example only); what a mod install
+  touches beyond `UserData/Mods/` (the Example.zip template also shows `GUI/`,
+  `Pakfiles/`, `Vehicles/` trees — clarify whether those are copied into the game dir);
+  behavior across game updates (trap 1).
 - **R2 — ReShade under Proton for AMS2:** required API/flavor; DLL vs. Vulkan-layer
   approach; interaction with DXVK/`WINEDLLOVERRIDES`; what LeShade does for D8/Vulkan
   env vars and whether it applies to AMS2.

@@ -37,6 +37,11 @@ recorded here.
   or both in parallel as subcommands of one app.
 - Depends on: research tasks R1–R3 (the mod manager's shape depends on what AMS2 mods
   actually are — "bootfiles", archives, etc.).
+- Evidence gathered 2026-12-24 (**does not decide** — owner's call): R1 resolved the
+  mod-install mechanics — the game natively scans `UserData/Mods/` ModFiles, so a
+  Linux-native mod manager needs no Wine/registry (see `03-domain-notes.md`). The mod
+  manager's hardest unknowns are now mapped; the ReShade installer's key unknown (which
+  API flavor under Proton) is still open (R2).
 
 ## D3 — Repo shape — **decided: cargo workspace** (2026-12-24)
 
@@ -60,6 +65,11 @@ recorded here.
 - Open sub-question (feeds R2/R3): if the ReShade installer turns out to need Wine at
   runtime for some games, the Flatpak must either bundle/require Wine or document it as a
   host dependency — decide when R2 concludes.
+- Constraint (2026-12-24): the shipped Flatpak manifest declares only permissions the tool
+  truly needs (expect at minimum `filesystem=home` for game/prefix access; network only
+  where a feature requires it, per P5) and **never relies on `flatpak-spawn --host` or any
+  other host escape**. The app's sandbox permissions are product surface: minimal,
+  documented, user-visible. See trap 5 in `02-invariants.md`.
 
 ## D5 — License — **decided: MIT** (2026-12-24)
 

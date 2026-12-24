@@ -10,11 +10,12 @@ alive: you must follow the Documentation Discipline below.**
 Studios sim racer) **on Linux**. Planned capabilities include a ReShade installer and a
 mod manager, in the spirit of [AMS2CM][ams2cm] and [LeShade][leshade].
 
-**Current phase: foundation laid, scaffold pending.** There is no application code yet.
-The technology stack is decided — Rust + GTK4/libadwaita via gtk4-rs, cargo workspace
-(`core`/`gui`/`cli`), Flatpak-first (see `docs/04-open-decisions.md` D1/D3/D4). What
-exists is the project's foundation: goals, conventions, invariants, and a documentation
-discipline that every future change must extend.
+**Current phase: scaffold landed.** The cargo workspace (`core`/`gui`; `cli` later) exists
+with stubs passing `cargo check`/`clippy`/`fmt` — but there is still no real application
+code. The technology stack is decided — Rust + GTK4/libadwaita via gtk4-rs, cargo
+workspace, Flatpak-first (see `docs/04-open-decisions.md` D1/D3/D4). The project's
+foundation — goals, conventions, invariants, and the documentation discipline every future
+change must extend — lives in `docs/`.
 
 ## Documentation Discipline (non-negotiable)
 

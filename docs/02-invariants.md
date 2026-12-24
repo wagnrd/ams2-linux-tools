@@ -50,3 +50,15 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
 4. **LeShade requires Wine installed even on a "Linux-native" tool** — it shells out to
    Wine for registry edits. If we end up in a similar position, that dependency must be a
    documented, checked-for requirement, not an implicit crash.
+5. **The dev agent runs inside a Flatpak sandbox — and so will the shipped app.** `[verified
+   2026-12-24]` OpenCode's sandbox (`ai.opencode.opencode`) shares `$HOME` read/write and
+   allows network, so research can observe the real Steam/AMS2 install directly;
+   `flatpak-spawn --host` can additionally escape to the host (details in
+   `03-domain-notes.md`, "Dev environment"). Two rules follow:
+   - *Research:* prefer the shared-home paths; use the host escape only for host-side facts,
+     sparingly and read-only where possible.
+   - *Shipped product:* ams2-tools code must **never depend on any host escape**. The
+     sandbox permissions the product's manifest declares (expect at minimum
+     `filesystem=home` for game/prefix access) are user-facing product surface: minimal,
+     documented, and treated with the same care as any requirement (network per P5). The
+     sandbox will confine the shipped tool exactly as it confines the agent.
