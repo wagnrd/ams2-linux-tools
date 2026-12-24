@@ -233,33 +233,33 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   `findmnt` confirms `$HOME` is a bind mount of the host's btrfs subvolume
   (`/dev/nvme0n1p3[/home00/wagnrd]`) — so this install *is* also a host install and
   survives the sandbox. Owner requirement (2026-12-24): **the host stays the canonical
-  build/run environment**; the sandbox is for research and check-only work.
+  build/run environment**.
+- **Owner execution rule (2026-12-24):** **do not execute commands in the agent sandbox
+  unless absolutely necessary** — it introduces too much complexity (missing C toolchain,
+  musl workarounds, two environments to reason about). Run builds, tests, clippy, fmt and
+  other tool commands on the **host** via `flatpak-spawn --host`, e.g.:
+  ```sh
+  flatpak-spawn --host sh -c 'cd /home/wagnrd/Projects/ams2-tools && PATH="$HOME/.cargo/bin:$PATH" cargo test'
+  ```
+  File edits and read-only research stay in the agent environment; execution goes to the
+  host.
 - **Sandbox link limitation** `[verified 2026-12-24]`: the agent sandbox (Freedesktop
   SDK 26.08 base) has **no C toolchain** (no cc/gcc/clang, no `libgcc_s`, no `crt1.o`),
-  so linking gnu-target binaries fails inside it (`unable to find library -lgcc_s`).
-  `cargo check` / `clippy` / `fmt` / `check --all-targets` work without linking. Unit
-  tests **do** run in the sandbox against the static musl target using the `rust-lld`
-  shipped inside the rustup toolchain (no C toolchain or musl sysroot needed):
-  ```sh
-  export PATH="$HOME/.cargo/bin:$HOME/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin:$PATH"
-  export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld
-  cargo test --target x86_64-unknown-linux-musl
-  ```
-  `[verified 2026-12-24 — 54 core tests passed]`. Limitation: crates whose build
-  script / proc macro must compile-and-link a host binary fail in the sandbox (tried
-  `serde_json`/`sha2`/`crc32fast`, reverted — D6). The host stays the canonical
-  `cargo test` environment.
+  so gnu-target linking/tests fail inside it (`linker 'cc' not found` /
+  `unable to find library -lgcc_s`). A fallback exists (static musl target with the
+  rustup-bundled `rust-lld`; 54 core tests passed that way on 2026-12-24), but it is
+  **not the normal workflow** and should not be used when host execution is possible.
+  Limitation: crates whose build script / proc macro must compile-and-link a host binary
+  fail in the sandbox (tried `serde_json`/`sha2`/`crc32fast`, reverted — D6).
 - **Host status (owner-confirmed 2026-12-24):** flatpak **and** gcc are already
   installed on the host; the scaffold's `cargo test` ran successfully on the host
-  (build + link + test end-to-end). From the sandbox the host toolchain is reachable via
-  `flatpak-spawn --host sh -c 'cd /home/wagnrd/Projects/ams2-tools && PATH="$HOME/.cargo/bin:$PATH" cargo test'`
-  — Phase 2 core passed **54/54 tests** on the host gnu target this way (2026-12-24),
-  in addition to the musl sandbox run. Still unconfirmed on the host: GTK4/libadwaita dev
-  headers (needed when `gui/` gains real GTK code — dnf-based hosts:
-  `gtk4-devel libadwaita-devel`, or build inside `org.gnome.Sdk`), and the GNOME
-  runtime/SDK for the Flatpak packaging phase. No Wine is needed for our file-only
-  ReShade DX11 path or native ModFile mod installs (ReShade section above); wine only
-  if a future feature requires prefix registry access.
+  (build + link + test end-to-end). Phase 2 core also passed **54/54 tests** on the host
+  gnu target via the `flatpak-spawn --host` command above (2026-12-24). Still
+  unconfirmed on the host: GTK4/libadwaita dev headers (needed when `gui/` gains real GTK
+  code — dnf-based hosts: `gtk4-devel libadwaita-devel`, or build inside
+  `org.gnome.Sdk`), and the GNOME runtime/SDK for the Flatpak packaging phase. No Wine is
+  needed for our file-only ReShade DX11 path or native ModFile mod installs (ReShade
+  section above); wine only if a future feature requires prefix registry access.
 
 ### The agent's sandbox (OpenCode runs as a Flatpak app)
 
@@ -279,9 +279,11 @@ The coding agent itself runs sandboxed as Flatpak app `ai.opencode.opencode`
 
 **Which situation gets what:**
 
-- *Agent research / scoping (now):* shared home + network suffice for essentially every
-  AMS2/Steam/Proton question; prefer those paths. The host escape is a fallback for
-  host-side facts only (host packages, system services) — use sparingly, read-only where
+- *Agent execution (build/test/tools):* **run on the host** via `flatpak-spawn --host`
+  (owner rule 2026-12-24 — nothing executed in the sandbox unless absolutely necessary;
+  it adds avoidable complexity). The host has gcc/cargo and shares `$HOME`.
+- *Agent research / scoping:* shared home + network suffice for essentially every
+  AMS2/Steam/Proton question; prefer those paths. Use the host escape read-only where
   possible.
 - *Shipped ams2-tools:* the product's own Flatpak manifest is part of the product surface —
   declare only permissions the tool truly needs and document them (see the D4 constraint

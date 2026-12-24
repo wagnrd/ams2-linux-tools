@@ -18,6 +18,10 @@ minimal pure-Rust core deps, file-only ReShade install (see `docs/04-open-decisi
 D1, D3–D7). The project's foundation — goals, conventions, invariants, and the
 documentation discipline every future change must extend — lives in `docs/`.
 
+**Execution rule (owner, 2026-12-24):** do not execute build/test/tool commands in the
+agent sandbox unless absolutely necessary; run them on the host via `flatpak-spawn --host`
+(see `docs/03-domain-notes.md`, "Dev environment").
+
 ## Documentation Discipline (non-negotiable)
 
 All integral and basic knowledge about this project lives in `docs/`. Future prompts must
@@ -46,7 +50,7 @@ be able to orient themselves from these files alone. The rules:
 | Why does this project exist? Goals, vision, non-goals, roadmap | `docs/00-vision.md` |
 | What is the repo layout? What do the modules/dirs do? | `docs/01-project-structure.md` |
 | What must never break? Invariants, oddities, gotchas | `docs/02-invariants.md` |
-| Facts about AMS2, Proton/Wine, ReShade, reference projects | `docs/03-domain-notes.md` |
+| Facts about AMS2, Proton/Wine, ReShade, reference projects; dev environment & execution rules | `docs/03-domain-notes.md` |
 | What has been decided / what is still open? | `docs/04-open-decisions.md` |
 | Documentation map and maintenance rules | `docs/README.md` |
 

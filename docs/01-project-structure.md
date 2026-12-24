@@ -95,8 +95,8 @@ provides GTK4/libadwaita dev libraries — then pin exact versions per D1.
 
 `core` has one direct dependency: `miniz_oxide = "0.9.1"` (pure Rust, no build script;
 MIT OR Zlib OR Apache-2.0; pulls `adler2`, 0BSD OR MIT OR Apache-2.0). No proc-macro or
-build-script dependencies — this keeps sandbox `cargo check`/musl test builds possible
-without a C toolchain and minimizes supply chain. Everything else (SHA-256, JSON, VDF,
+build-script dependencies — this keeps builds simple on the host and minimizes supply
+chain. Everything else (SHA-256, JSON, VDF,
 PE, ZIP reader) is hand-written and tested in-crate.
 
 ## Crate responsibilities (D3 — binding)
@@ -127,7 +127,7 @@ The rule that makes this more than decoration: **every P1–P5 safety behavior l
   `pe::test_support::fake_dll`, `archive::test_support::build_zip`,
   `steam::test_support::write_library_folders`) — no checked-in fixture tree yet.
   **Where tests run:** the host is the canonical build/test environment (`cargo test`);
-  the sandbox lacks a C toolchain for gnu linking but can run the same unit tests with
-  `cargo test --target x86_64-unknown-linux-musl` using `rust-lld` (exact env in
-  `03-domain-notes.md`, "Dev environment").
+  the agent runs build/test/tool commands on the host via `flatpak-spawn --host`
+  (owner rule 2026-12-24: do not execute in the sandbox unless absolutely necessary —
+  see `03-domain-notes.md`, "Dev environment").
 - **Commit messages** explain *why*, not just *what* (see `../AGENTS.md`).

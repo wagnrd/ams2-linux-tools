@@ -70,8 +70,11 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
    allows network, so research can observe the real Steam/AMS2 install directly;
    `flatpak-spawn --host` can additionally escape to the host (details in
    `03-domain-notes.md`, "Dev environment"). Two rules follow:
-   - *Research:* prefer the shared-home paths; use the host escape only for host-side facts,
-     sparingly and read-only where possible.
+   - *Execution:* run builds/tests/tool commands on the host via `flatpak-spawn --host`,
+     not in the sandbox unless absolutely necessary (owner rule 2026-12-24 — the sandbox
+     lacks a C toolchain and maintaining two execution environments adds complexity).
+   - *Research:* prefer the shared-home paths; use the host escape read-only where
+     possible.
    - *Shipped product:* ams2-tools code must **never depend on any host escape**. The
      sandbox permissions the product's manifest declares (expect at minimum
      `filesystem=home` for game/prefix access) are user-facing product surface: minimal,
