@@ -161,14 +161,15 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   so linking gnu-target binaries fails inside it even with `rust-lld` (`unable to find
   library -lgcc_s`). Inside the sandbox: `cargo check` / `clippy` / `fmt` /
   `check --all-targets` work (no linking required); `cargo build` / `cargo test` must
-  run on the host. The workspace scaffold (2026-12-24) passes check/clippy/fmt
-  in-sandbox; the first `cargo test` run belongs on the host.
-- **Still absent (host-side; needs owner action):** flatpak + the GNOME runtime/SDK (D4
-  packaging and the GTK build loop), GTK4/libadwaita dev headers for building `gui/`
-  outside the sandbox (dnf-based hosts: `gtk4-devel libadwaita-devel`, or build inside
-  `org.gnome.Sdk`), wine only if R2 concludes AMS2 needs registry access (it may not —
-  see the ReShade section above and the ModFile finding: native mod install needs no
-  registry at all).
+  run on the host.
+- **Host status (owner-confirmed 2026-12-24):** flatpak **and** gcc are already
+  installed on the host; the scaffold's `cargo test` ran successfully on the host
+  (build + link + test end-to-end). Still unconfirmed on the host: GTK4/libadwaita dev
+  headers (needed when `gui/` gains real GTK code — dnf-based hosts:
+  `gtk4-devel libadwaita-devel`, or build inside `org.gnome.Sdk`), and the GNOME
+  runtime/SDK for the Flatpak packaging phase. wine only if R2 concludes AMS2 needs
+  registry access (it may not — see the ReShade section above and the ModFile finding:
+  native mod install needs no registry at all).
 
 ### The agent's sandbox (OpenCode runs as a Flatpak app)
 

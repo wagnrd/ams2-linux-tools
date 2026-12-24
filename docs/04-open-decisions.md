@@ -30,18 +30,23 @@ recorded here.
 - Revisit trigger: if the bindings prove inadequate (e.g., binding lag blocks a required
   libadwaita feature), record a superseding decision here — never switch silently.
 
-## D2 — First tool after the baseline — **open**
+## D2 — First tool after the baseline — **decided: ReShade installer first** (2026-12-24)
 
-- Context: owner answered "not yet to decide" (2026-12-24).
-- Candidates: ReShade installer (LeShade-like) first, or mod manager (AMS2CM-like) first,
-  or both in parallel as subcommands of one app.
-- Depends on: research tasks R1–R3 (the mod manager's shape depends on what AMS2 mods
-  actually are — "bootfiles", archives, etc.).
-- Evidence gathered 2026-12-24 (**does not decide** — owner's call): R1 resolved the
-  mod-install mechanics — the game natively scans `UserData/Mods/` ModFiles, so a
-  Linux-native mod manager needs no Wine/registry (see `03-domain-notes.md`). The mod
-  manager's hardest unknowns are now mapped; the ReShade installer's key unknown (which
-  API flavor under Proton) is still open (R2).
+- History: owner deferred twice on 2026-12-24 ("not yet to decide"); decided the same day
+  after R1 resolved the mod-install mechanics.
+- Decision: the **ReShade installer** is the first feature implemented, **core-first** —
+  all logic lands in `core` with tests against fake prefix fixtures; `gui/` stays a
+  placeholder for now. It is **not a separate app**: the ReShade installer will
+  eventually live **inside the mod manager** (one GUI app hosting both features), which
+  is why the GUI shell stays placeholder until the mod-manager front-end work starts.
+- Rationale: (a) R1 showed the mod manager is simpler than feared (native ModFile scan,
+  no Wine/registry), so its unknowns are mapped; (b) the ReShade installer touches the
+  risky surface (game-dir DLL placement, prefix registry/env — R2) where our P1–P5
+  safety machinery (backup/restore/state, idempotent install/uninstall) gets built and
+  tested once, for both features; (c) LeShade proves the Linux demand but requires
+  Wine at runtime.
+- Consequence: Phase 2 = ReShade installer (in `core`; `gui/` placeholder); the mod
+  manager and the unified GUI follow in Phase 3. Active research blocker: **R2**.
 
 ## D3 — Repo shape — **decided: cargo workspace** (2026-12-24)
 

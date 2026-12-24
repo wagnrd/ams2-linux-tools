@@ -62,10 +62,12 @@ work, what its mod formats are, and how ReShade attaches to it.
 
 - **Phase 0 — baseline harness (done 2026-12-24):** this repo skeleton, docs, license.
 - **Phase 1 — domain research (in progress):** verify the facts in `03-domain-notes.md`
-  (research backlog R1–R4). D1/D3/D4 were settled on 2026-12-24; D2 remains open.
-- **Phase 2 — first tool:** chosen once D2 is decided (candidates: ReShade installer,
-  mod manager).
-- **Phase 3 — second tool + shared core extraction.**
+  (research backlog R1–R4). R1 largely done (ModFile system, packed content);
+  D1/D3/D4/D2 settled on 2026-12-24; R2 (ReShade under Proton) is the active blocker.
+- **Phase 2 — first tool: ReShade installer, core-first** (D2, decided 2026-12-24):
+  `core` implementation + tests; `gui/` remains a placeholder. The installer will
+  eventually live inside the mod manager (one GUI app hosting both features).
+- **Phase 3 — mod manager + the unified GUI** (reuses core safety machinery).
 - **Phase 4 — distribution & packaging (G4).**
 
 ## Reference projects
