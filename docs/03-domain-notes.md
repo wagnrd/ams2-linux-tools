@@ -251,7 +251,10 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   `cargo test` environment.
 - **Host status (owner-confirmed 2026-12-24):** flatpak **and** gcc are already
   installed on the host; the scaffold's `cargo test` ran successfully on the host
-  (build + link + test end-to-end). Still unconfirmed on the host: GTK4/libadwaita dev
+  (build + link + test end-to-end). From the sandbox the host toolchain is reachable via
+  `flatpak-spawn --host sh -c 'cd /home/wagnrd/Projects/ams2-tools && PATH="$HOME/.cargo/bin:$PATH" cargo test'`
+  — Phase 2 core passed **54/54 tests** on the host gnu target this way (2026-12-24),
+  in addition to the musl sandbox run. Still unconfirmed on the host: GTK4/libadwaita dev
   headers (needed when `gui/` gains real GTK code — dnf-based hosts:
   `gtk4-devel libadwaita-devel`, or build inside `org.gnome.Sdk`), and the GNOME
   runtime/SDK for the Flatpak packaging phase. No Wine is needed for our file-only
