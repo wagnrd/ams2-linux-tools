@@ -1,0 +1,26 @@
+# Generic, stack-agnostic ignores. Extend (and document in docs/01) when the
+# technology stack is decided (docs/04-open-decisions.md D1).
+
+# Editor / OS noise
+*.swp
+*.swo
+*~
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# Python (in case D1 lands on Python)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node (in case D1 lands on a web/Electron/Tauri frontend)
+node_modules/
+
+# Build outputs
+build/
+dist/
+out/
+*.egg-info/
