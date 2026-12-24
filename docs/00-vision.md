@@ -55,13 +55,14 @@ work, what its mod formats are, and how ReShade attaches to it.
 | MIT license | `04-open-decisions.md` D5 |
 | Documentation discipline (docs updated in same change as code) | `../AGENTS.md` |
 | No technology commitments until recorded as decisions | `04-open-decisions.md` D1 |
+| Technology stack: Rust + gtk4-rs/libadwaita GUI, cargo workspace (core/gui/cli), Flatpak-first | `04-open-decisions.md` D1/D3/D4 |
 | Safety invariants bind all future code | `02-invariants.md` |
 
 ## Roadmap (sketch — evolves in `04-open-decisions.md`)
 
 - **Phase 0 — baseline harness (done 2026-12-24):** this repo skeleton, docs, license.
-- **Phase 1 — domain research:** verify the facts in `03-domain-notes.md` (research
-  backlog R1–Rn), settle D1–D4.
+- **Phase 1 — domain research (in progress):** verify the facts in `03-domain-notes.md`
+  (research backlog R1–R4). D1/D3/D4 were settled on 2026-12-24; D2 remains open.
 - **Phase 2 — first tool:** chosen once D2 is decided (candidates: ReShade installer,
   mod manager).
 - **Phase 3 — second tool + shared core extraction.**

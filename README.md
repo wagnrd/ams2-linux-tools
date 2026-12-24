@@ -4,9 +4,9 @@ Tools for **Automobilista 2 on Linux** — planned: a ReShade installer and a mo
 in the spirit of [AMS2CM](https://github.com/OpenSimTools/AMS2CM) and
 [LeShade](https://github.com/Ishidawg/LeShade).
 
-**Status: baseline / harness phase.** No application code yet; the technology stack is
-deliberately undecided. What exists is the project foundation: vision, structure,
-invariants, and domain knowledge.
+**Status: foundation phase.** No application code yet. The technology stack is decided
+(Rust + GTK4/libadwaita via gtk4-rs, Flatpak-first — see `docs/04-open-decisions.md`);
+the cargo workspace scaffold and research tasks R1–R4 are next.
 
 ## Start here
 

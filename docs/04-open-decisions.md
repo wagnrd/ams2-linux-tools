@@ -4,38 +4,62 @@ Format per entry: **status** (open / deferred / decided / superseded), date, con
 options considered, decision + rationale. Rule I2: nothing is settled except what is
 recorded here.
 
-## D1 — Technology stack — **deferred** (2026-12-24)
+## D1 — Technology stack — **decided: Rust + GTK4/libadwaita** (2026-12-24)
 
 - Context: the project needs a language/GUI/framework choice for the tools themselves.
-- Owner direction (2026-12-24): *"The tech stack is not a concern for now. I don't want to
-  settle on technologies just yet."* — explicitly deferred until the harness and docs are
-  in place and Phase 1 research is done.
-- Candidates on the table (do not treat as commitments):
-  - Python + PySide6 (LeShade's proven pattern for exactly this problem on Linux)
-  - Tauri (Rust + web UI)
-  - Electron (web UI, heavy)
-  - C# + Avalonia (cross-platform .NET; AMS2CM is C#/.NET but Windows-oriented)
-- Decision criteria when revisiting: Linux packaging story (D4), Wine/Proton plumbing
-  ergonomics, contributor pool, single-repo multi-tool layout (D3).
+- History: explicitly deferred by the owner on 2026-12-24 ("not a concern for now");
+  decided the same day after a feasibility discussion.
+- Decision: **Rust**, with the `gtk4-rs` bindings (crates `gtk4` 0.11.x, `libadwaita`
+  0.9.x) for a GTK4 + libadwaita GUI, distributed **Flatpak-first** (D4).
+- Rationale:
+  - Memory safety eliminates whole bug classes from the risky parts of the app (archive
+    extraction from untrusted mod files, path handling, subprocess orchestration) — this
+    directly serves invariants P1/P2.
+  - The bindings are mature and current (gtk4-rs 0.11.5 shipped Sept 2026; the official
+    gtk-rs book has a libadwaita chapter) — see `03-domain-notes.md`.
+  - libadwaita supplies ready-made widgets that serve our safety invariants (preferences
+    window, about dialog, toasts, inline confirmations for destructive actions).
+  - Flatpak (GNOME runtime) removes host GTK/libadwaita version skew from the equation.
+- Constraints accepted with this decision:
+  - gtk-rs crates stay on 0.x with breaking changes between minors → **pin exact versions**
+    in `Cargo.toml`; the Flatpak runtime defines the GTK/libadwaita versions we target.
+  - C was considered and rejected: GTK's C API is first-class, but C is unsafe-by-default
+    in exactly the code paths our invariants care about.
+  - Python/PySide6, Tauri, Electron, C#/Avalonia were candidates earlier; rejected against
+    the Linux-native + safety goals (G1/G2).
+- Revisit trigger: if the bindings prove inadequate (e.g., binding lag blocks a required
+  libadwaita feature), record a superseding decision here — never switch silently.
 
 ## D2 — First tool after the baseline — **open**
 
 - Context: owner answered "not yet to decide" (2026-12-24).
 - Candidates: ReShade installer (LeShade-like) first, or mod manager (AMS2CM-like) first,
   or both in parallel as subcommands of one app.
-- Depends on: D1, D3, and research tasks R1–R3.
+- Depends on: research tasks R1–R3 (the mod manager's shape depends on what AMS2 mods
+  actually are — "bootfiles", archives, etc.).
 
-## D3 — Repo shape: one app with subcommands vs. multiple packages — **open**
+## D3 — Repo shape — **decided: cargo workspace** (2026-12-24)
 
-- Context: vision says "one repository hosting multiple tools sharing a core" (G3); the
-  exact module/package boundary is unsettled and depends on D1.
-- Must be resolved before the source tree is created (see `01-project-structure.md`).
+- Decision: one cargo workspace with three crates — `core` (all domain logic, zero GUI
+  dependencies), `gui` (gtk4-rs + libadwaita, thin shell), `cli` (later, headless front-end).
+- Rationale: the safety-critical logic (P1–P5) lives in `core` and is unit-tested against
+  fake prefix fixtures without a display; frontends stay dumb and swappable; the CLI doubles
+  as a scripting/CI surface. Mirrors the shape AMS2CM itself uses (Core/GUI/CLI split),
+  which is evidence the shape survives contact with a real mod manager.
+- Consequence: the source tree layout in `01-project-structure.md` is now binding once the
+  scaffold is created.
 
-## D4 — Distribution channels — **open**
+## D4 — Distribution channels — **decided: Flatpak-first** (2026-12-24)
 
-- Context: goal G4. Candidates observed in the reference projects: AppImage, Flatpak,
-  AUR, Fedora COPR, Gentoo GURU (LeShade uses all of these).
-- Depends on: D1, R4.
+- Decision: **Flatpak is the primary distribution channel** (GNOME runtime provides
+  GTK4/libadwaita, so host distro version skew disappears). Secondary channels (AUR,
+  COPR, AppImage, distro repos) may be added later as supplements — they never replace
+  the Flatpak.
+- Rationale: best fit for a libadwaita app; LeShade proves Flatpak works for this class of
+  tool on Linux; solves the "old distro lacks GTK4" problem without us shipping a toolkit.
+- Open sub-question (feeds R2/R3): if the ReShade installer turns out to need Wine at
+  runtime for some games, the Flatpak must either bundle/require Wine or document it as a
+  host dependency — decide when R2 concludes.
 
 ## D5 — License — **decided: MIT** (2026-12-24)
 
