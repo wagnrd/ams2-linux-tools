@@ -1,8 +1,8 @@
 # 02 — Invariants & Oddities
 
-Things that are true about this project but **not strictly apparent from code and tests**
-(there is no code yet — these are binding commitments for when there is). Violating an
-invariant is a bug, even if tests pass.
+Things that are true about this project but **not strictly apparent from code and tests**.
+The harness invariants bind the process; the product invariants bind all code (existing
+and future). Violating an invariant is a bug, even if tests pass.
 
 ## Harness invariants (bind the process, apply now)
 
@@ -34,6 +34,12 @@ invariant is a bug, even if tests pass.
 - **P5 — No surprise network access.** Downloads happen only as a user-visible action,
   and every remote source is documented (URL, license of fetched content).
 
+Where P1–P5 are enforced today (2026-12-24): `core/src/game.rs` + `steam.rs` (P3 runtime
+path derivation), `core/src/state.rs` (P1/P2/P4 audit state, safe paths, atomic save),
+`core/src/reshade/install.rs` (P1/P2/P4 plan-then-apply, conflict rules, rollback),
+`core/src/reshade/payload.rs` (payload validation; core performs no downloads — P5,
+D8). Details in `01-project-structure.md` ("Core module map") and D7.
+
 ## Known traps / oddities (discovered so far)
 
 These are recorded as `[needs-verification]` until proven — see `03-domain-notes.md`:
@@ -41,15 +47,24 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
 1. **Game updates silently clobber mods.** Steam/Proton updates replace game-directory
    files; a mod manager must detect game-version changes and re-apply or warn. (Not yet
    verified how AMS2's own updater interacts with manually installed files.)
-2. **ReShade proxy DLLs vs. DXVK/Wine DLL overrides.** Injecting ReShade can collide with
-   `WINEDLLOVERRIDES` / DXVK's own DLL handling; LeShade documents env-var requirements
-   for D8/Vulkan titles. AMS2's exact interaction is unverified (research task R2).
+2. **ReShade proxy DLLs vs. DXVK/Wine DLL overrides.** `[verified 2026-12-24 for loader
+   behavior; in-game launch still needs verification]` Under modern Wine/Proton, an
+   app-local native `dxgi.dll` / `d3dcompiler_47.dll` placed in the game directory wins
+   over Wine's builtin without any registry edit: Wine's load-order heuristics return
+   `LOAD_NATIVE_BUILTIN` for a DLL lacking a recognized version/vendor resource, and
+   Proton-CachyOS additionally sets `WINEDLLOVERRIDES` per launch (`dxgi=n`, `d3d11=n`,
+   `d3d12=n`, `d3d10core=n`, `d3d9=n`, …). LeShade's Wine/registry requirement exists for
+   other wrappers (D3D8/Vulkan-layer setup), not for a DX11 `dxgi.dll` proxy. We install
+   file-only (no registry edits, no Wine); see `03-domain-notes.md` for source evidence
+   and remaining R2 verification items (actual in-game launch, ReShade version).
 3. **Prefix location varies by launcher.** Steam Proton prefixes live under
    `compatdata/<appid>`; Lutris/Heroic keep their own prefixes. Path assumptions that
    hold for one break for the others (invariant P3 exists because of this).
 4. **LeShade requires Wine installed even on a "Linux-native" tool** — it shells out to
-   Wine for registry edits. If we end up in a similar position, that dependency must be a
-   documented, checked-for requirement, not an implicit crash.
+   Wine for registry edits (needed for its wider API support / Vulkan layer). Our AMS2
+   DX11 ReShade path deliberately avoids Wine and registry edits entirely (D7); if a
+   future feature needs prefix registry access, that dependency must be a documented,
+   checked-for requirement, not an implicit crash.
 5. **The dev agent runs inside a Flatpak sandbox — and so will the shipped app.** `[verified
    2026-12-24]` OpenCode's sandbox (`ai.opencode.opencode`) shares `$HOME` read/write and
    allows network, so research can observe the real Steam/AMS2 install directly;
@@ -62,3 +77,52 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
      `filesystem=home` for game/prefix access) are user-facing product surface: minimal,
      documented, and treated with the same care as any requirement (network per P5). The
      sandbox will confine the shipped tool exactly as it confines the agent.
+6. **Modified or unmanaged files are left alone, never overwritten** `[verified in code +
+   tests 2026-12-24]`. ReShade install (`reshade/install.rs`):
+   - Existing `dxgi.dll` / `d3dcompiler_47.dll` not recorded in state → `Error::Conflict`
+     before any write; nothing in the game dir or state file changes.
+   - A managed file whose current SHA-256 no longer matches the recorded hash (user
+     modification) → reinstall fails with `Error::Conflict` (does not clobber).
+   - `ReShade.ini` is create-only. If any `ReShade.ini` already exists (user's own or a
+     modified seed), it is left untouched, reported `SkippedExisting`, and never claimed
+     by state.
+   - Symlinks or non-regular files at target paths/dirs are rejected (`Error::Conflict`);
+     we never follow or delete them.
+   - Uninstall removes a managed file only if its hash still matches the install-time
+     hash. Modified files stay on disk (`KeptModified`) and are dropped from state.
+   - Only directories we recorded creating are removed, deepest-first and only if empty;
+     user-created shader directories and non-empty directories stay (`directories_kept`).
+   - Reinstalling with the same payload is a no-op (no new history entry); a second
+     uninstall without a record is a no-op. Reinstalling without an HLSL payload carries
+     over a previously managed unmodified `d3dcompiler_47.dll`; if that file vanished
+     it is simply dropped from state.
+7. **Corrupt/unsupported state refuses mutation** `[verified in code + tests 2026-12-24]`.
+   `StateStore::open` returns `Error::State` on malformed JSON, missing required fields,
+   state schema version other than 1, or unsafe relative paths (`..`, absolute paths,
+   backslashes, empty components). Callers must surface the error and must not mutate
+   the game directory. State lives at `$XDG_STATE_HOME/ams2-tools/state.json` only when
+   `XDG_STATE_HOME` is absolute; otherwise `$HOME/.local/state/ams2-tools/state.json`
+   (P3).
+8. **Plan-then-apply, atomic writes, rollback, audit trail** `[verified in code + tests
+   2026-12-24]`. Both install and uninstall validate all paths and conflicts before the
+   first mutation. New files use `create_new` (no overwrite race); replacements and
+   `state.json` use temp-file + sync + rename; state saves only after game-dir mutations.
+   If an apply step or the state save fails, files/directories touched in this run are
+   restored (or removed if newly created), in-memory `StateStore` is rolled back, and
+   the error is returned. Successful operations append a history entry with the action,
+   timestamp, relative paths, and before/after SHA-256 hashes.
+9. **ReShade payloads are self-extracting ZIPs with signatures** `[verified 2026-12-24
+   against ReShade 6.9.1]`. `ReShade_Setup_<version>.exe` is a PE (`.NET`) executable that
+   is also a ZIP: a PE stub is prepended to the ZIP payload (central-directory and
+   local-header offsets are relative to the ZIP start, not the file), and an Authenticode
+   signature blob is appended after the EOCD record. `archive.rs` re-anchors offsets and
+   accepts a trailing overlay only when the EOCD points at a plausible central
+   directory; extraction is a single named entry read into memory (no path traversal
+   possible), with size limits, CRC-32 verification, and no Wine needed. Supported ZIP
+   features: stored + deflate, single-disk, non-ZIP64; other inputs are rejected loudly.
+10. **ReShade.ini deliberately omits `IntermediateCachePath`** `[verified in ReShade
+    runtime source]`. ReShade falls back to a temp directory when the key is absent or
+    unresolvable; hardcoding `C:\users\steamuser\...` would violate P3 across prefixes.
+    The seed uses CRLF line endings and relative `EffectSearchPaths`,
+    `TextureSearchPaths`, `PresetPath` under `[GENERAL]`; ReShade resolves them relative
+    to the game directory. Core only creates the seed when no INI exists (oddity 6).

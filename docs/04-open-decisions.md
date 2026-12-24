@@ -82,3 +82,80 @@ recorded here.
   permissive, easiest for distro packaging).
 - Consequence: invariant I4; `LICENSE` file at repo root; third-party code must be
   license-compatible.
+
+## D6 — Core dependencies & hand-written codecs — **decided: minimal pure-Rust deps** (2026-12-24)
+
+- Context: Phase 2 `core` needs SHA-256, JSON, VDF, PE and ZIP parsing. Initial
+  candidates (`serde_json`, `sha2`, `crc32fast`) require build scripts / proc-macro
+  machinery that cannot compile in the agent sandbox (no host C toolchain; see
+  `03-domain-notes.md`), and each adds supply-chain surface for small, well-specified
+  formats.
+- Decision: `core` depends only on **`miniz_oxide = "0.9.1"`** (pure Rust deflate/inflate,
+  no build script; MIT OR Zlib OR Apache-2.0; pulls `adler2`, 0BSD OR MIT OR
+  Apache-2.0). SHA-256, JSON, VDF, PE header inspection and the read-only ZIP reader are
+  hand-written in `core` with unit tests (SHA-256 known vectors, JSON/VDF shape tests,
+  synthetic ZIP/SFX tests, real ReShade 6.9.1 extraction verified).
+- Rationale: keeps `unsafe_code = "deny"` easy to maintain, no proc-macro/build-script
+  deps keeps sandbox musl tests and audits simple, and the parsers are narrow
+  (read-only, bounded, single-entry ZIP extraction into memory).
+- Consequences: adding any dependency requires checking license compatibility (I4) and
+  updating this decision; the hand-written parsers must reject malformed/unsupported
+  input loudly (already tested). No network/TLS crate in `core` — acquisition stays in
+  frontends (D8).
+
+## D7 — ReShade install strategy, state & conflict rules — **decided** (2026-12-24)
+
+- Context: R2 (see `03-domain-notes.md`) established AMS2 is Direct3D 11, ReShade setup
+  executables are self-extracting ZIPs that can be extracted without Wine, and modern
+  Wine/Proton prefers an app-local native DLL without registry edits.
+- Decision — **file-only install into the game directory; no Wine, no registry edits,
+  no network in `core`**:
+  - Payload: accept a ReShade setup `.exe` (extract `ReShade64.dll` for x86-64 /
+    `ReShade32.dll` for x86; ARM64 rejected — ReShade ships no ARM64 DLL) or a
+    standalone DLL. Validate PE header is a DLL and architecture matches the game
+    executable (derived from `AMS2AVX.exe`/`AMS2.exe`).
+  - Files placed: ReShade DLL as **`dxgi.dll`** in the game root (STL DX11 default +
+    community report; `d3d11.dll` is the known alternative, revisit only with evidence
+    and a superseding decision); optional user-supplied **`d3dcompiler_47.dll`**
+    (validated/managed like any binary, never downloaded or bundled); create-only
+    `ReShade.ini` seed (`[GENERAL]`, CRLF, `EffectSearchPaths=.\\reshade-shaders\\Shaders\\**`,
+    `TextureSearchPaths=.\\reshade-shaders\\Textures\\**`, `PresetPath=.\\ReShadePreset.ini`,
+    no `IntermediateCachePath`); create `reshade-shaders/Shaders` and
+    `reshade-shaders/Textures`.
+  - State: `$XDG_STATE_HOME/ams2-tools/state.json` (only if absolute) else
+    `$HOME/.local/state/ams2-tools/state.json`, schema version 1, canonical game root
+    key; tracks managed files (relative path, role, SHA-256), created dirs, payload
+    source/hash, and append-only history with before/after hashes. Corrupt/unsupported
+    state refuses mutation.
+  - Conflict/Safety rules (P1–P4, detailed in `02-invariants.md` oddities 6–8):
+    preflight all conflicts before writes; unmanaged or user-modified
+    `dxgi.dll`/`d3dcompiler_47.dll` → `Error::Conflict` with no side effects; unmodified
+    managed files may be upgraded (history records before/after hashes); existing
+    `ReShade.ini` is left untouched, reported `SkippedExisting`, and never claimed;
+    symlinks/non-regular paths rejected; uninstall removes only intact managed files
+    (modified files kept/dropped from state), only recorded empty directories
+    deepest-first, carries over unmodified managed HLSL compiler when reinstalling
+    without one; idempotent reinstall (no-op) and second uninstall (no-op); temp+rename
+    atomic writes and rollback of files/dirs/in-memory state if apply or state save
+    fails.
+- Rationale: satisfies P1/P2/P4 with tests, avoids LeShade's Wine dependency for the
+  AMS2 case, and keeps the ReShade layer additive/reversible.
+- Revisit trigger: in-game testing shows `d3d11.dll` works better than `dxgi.dll`, or
+  native `d3dcompiler_47.dll` is proven required (then acquisition moves to D8), or a
+  Vulkan-layer path is ever needed (would require prefix registry work and a new
+  decision).
+
+## D8 — ReShade payload acquisition & d3dcompiler distribution — **deferred / open** (2026-12-24)
+
+- Question: how do the ReShade setup executable (and optional `d3dcompiler_47.dll`)
+  reach the user? Options: user selects a locally downloaded file; frontend offers an
+  explicit user-visible download from `https://reshade.me/downloads/...` with version
+  pinning; or bundle a payload. Also: whether to fetch Microsoft's
+  `d3dcompiler_47.dll` (LeShade mirrors it in its GitHub repo) — its redistribution
+  license is not verified, so no bundling/copying until checked.
+- Constraints: P5 (downloads only as a user-visible action; document URL and license of
+  fetched content — ReShade is BSD-3-Clause-style, attribution preserved; I4
+  compatibility), core stays network-free (it accepts local paths only, per D6/D7).
+- Current behavior: **deferred** — `core` only reads payloads from local paths passed
+  by the caller. No downloader, HTTP client, or bundled third-party binaries until the
+  owner decides.

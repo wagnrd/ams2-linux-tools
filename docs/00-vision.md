@@ -11,8 +11,8 @@
   game directory and/or the game's user-data location inside a Wine prefix. This is
   fragile: game updates overwrite it, prefixes differ between setups, and mistakes can
   leave the game unlaunchable.
-- ReShade setup on Linux requires injecting proxy DLLs / Vulkan layers and editing Windows
-  registry keys inside a prefix — awkward to do by hand.
+- ReShade setup on Linux means injecting proxy DLLs / Vulkan layers into a game/prefix —
+  awkward to do by hand (and some APIs need registry edits too).
 - Existing tools prove the demand but miss the Linux-native mark:
   - **AMS2CM** ([OpenSimTools/AMS2CM][ams2cm]) — C#/.NET, Windows-oriented, one-click
     installation of AMS2 mods. MIT.
@@ -61,12 +61,17 @@ work, what its mod formats are, and how ReShade attaches to it.
 ## Roadmap (sketch — evolves in `04-open-decisions.md`)
 
 - **Phase 0 — baseline harness (done 2026-12-24):** this repo skeleton, docs, license.
-- **Phase 1 — domain research (in progress):** verify the facts in `03-domain-notes.md`
-  (research backlog R1–R4). R1 largely done (ModFile system, packed content);
-  D1/D3/D4/D2 settled on 2026-12-24; R2 (ReShade under Proton) is the active blocker.
+- **Phase 1 — domain research (largely done 2026-12-24):** verify the facts in
+  `03-domain-notes.md` (research backlog R1–R4). R1 done (ModFile system, packed
+  content); R2 research done (DX11, file-only `dxgi.dll`, no Wine/registry needed,
+  setup-exe extraction verified) with in-game verification items listed in
+  `03-domain-notes.md`; R3/R4 still open. D1–D8 recorded on 2026-12-24.
 - **Phase 2 — first tool: ReShade installer, core-first** (D2, decided 2026-12-24):
-  `core` implementation + tests; `gui/` remains a placeholder. The installer will
-  eventually live inside the mod manager (one GUI app hosting both features).
+  **core landed 2026-12-24** — `core` implements discovery, payload extraction,
+  state, transactional install/uninstall + 54 unit tests; `gui/` remains a placeholder.
+  The installer will eventually live inside the mod manager (one GUI app hosting both
+  features). Remaining: real in-game verification under Proton; payload acquisition
+  decision (D8).
 - **Phase 3 — mod manager + the unified GUI** (reuses core safety machinery).
 - **Phase 4 — distribution & packaging (G4).**
 

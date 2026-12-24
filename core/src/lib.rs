@@ -4,18 +4,17 @@
 //! lives in this crate and is unit-tested here against fake prefix fixtures.
 //! This crate must never gain a GUI dependency (`docs/01-project-structure.md`, D3).
 
-/// Placeholder proving the workspace, toolchain, and test harness work end to end.
-///
-/// Replaced by real domain modules as Phase 2 lands (see `docs/00-vision.md`).
-#[must_use]
-pub fn workspace_ok() -> bool {
-    true
-}
+pub mod archive;
+pub mod error;
+pub mod game;
+pub mod json;
+pub mod pe;
+pub mod reshade;
+pub mod sha256;
+pub mod state;
+pub mod steam;
+pub mod vdf;
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn harness_works() {
-        assert!(super::workspace_ok());
-    }
-}
+pub use error::{Error, Result};
+pub use game::{AMS2_APP_ID, Ams2Install, locate};
+pub use state::{Installation, ManagedFile, ManagedRole, ReshadeInstallation, StateStore};

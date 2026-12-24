@@ -54,22 +54,100 @@ Working knowledge about the domain. Every fact is tagged per invariant I3:
   `<prefix>/drive_c/users/steamuser/Documents/Automobilista 2/`. `[verified 2026-12-24 on
   this machine]` — contains `savegame/`, `workshop/`, `ugc/`, `records/`, `log/`,
   `graphicsconfigdx11.xml`, `ffb_custom_settings.txt`, `triplescreensettings.xml`. Internal
-  layout still needs mapping (R1). The `graphicsconfigdx11.xml` filename hints the guest
-  graphics API is Direct3D 11 — relevant to the ReShade-flavor question (R2);
-  `[needs-verification]`.
+  layout still needs mapping (R1). The `graphicsconfigdx11.xml` filename confirms the guest
+  graphics API is Direct3D 11 — matching the R2 findings below. `[verified 2026-12-24 —
+  file exists in prefix; community reports]`
 
-## ReShade on Linux
+## ReShade on Linux (R2 research, 2026-12-24)
 
-- ReShade injects via proxy DLLs (e.g., `dxgi.dll`, `d3d11.dll`, `d3d12.dll`) next to the
-  game executable, or via a Vulkan implicit layer for Vulkan titles. `[assumed]` (general
-  ReShade knowledge; which flavor AMS2 needs under Proton is R2)
-- LeShade (reference impl) manages all of this with a PySide6 GUI and **depends on Wine
-  being installed** to add/remove registry keys in the game prefix; it documents env-var
-  requirements for Direct3D 8 and Vulkan titles (set in the game's launcher). `[verified]`
-  — read from the LeShade README on 2026-12-24.
-- Open question: what graphics API does AMS2 actually use when running under Proton
-  (DXVK presents Vulkan to the game, but the guest API is still Direct3D)? This determines
-  which ReShade build/flavor our installer must place. `[needs-verification]` — R2.
+### ReShade payload & distribution facts
+
+- ReShade injects through proxy DLLs placed next to the game executable (DX9
+  `d3d9.dll`, DX10 `d3d10.dll`, DX11 `dxgi.dll` or `d3d11.dll`, DX12 `dxgi.dll`,
+  OpenGL `opengl32.dll`) or a Vulkan implicit layer. `[verified — ReShade runtime
+  source, LeShade installer source, SteamTinkerLaunch wiki]`
+- Latest release at research time: tag **v6.9.1**. Download URL
+  `https://reshade.me/downloads/ReShade_Setup_6.9.1.exe` (4,171,000 bytes; SHA-256
+  `383354d97bab8378bcc132e2e214010f7220f45021903108754bc4dac01b8eca`). `[verified
+  2026-12-24 — downloaded]`
+- `ReShade_Setup_6.9.1.exe` is a PE32 `.NET` executable that is also a valid ZIP:
+  a PE stub is prepended to the ZIP payload (so ZIP central-directory/local-header
+  offsets are relative to the ZIP start, not the file), and a PKCS#7 Authenticode
+  signature blob (7,960 bytes) is appended after the EOCD record. ZIP entries:
+  `ReShade32.dll` (4,209,432 B), `ReShade32.json`, `ReShade32_XR.json`,
+  `ReShade64.dll` (5,395,736 B, SHA-256
+  `6a8c5eef0e68edc7cbc97d5bb215a765345bf02d945d2fd16d7807f77cc4a5a5`),
+  `ReShade64.json`, `ReShade64_XR.json`. The JSON files are Vulkan layer manifests;
+  there is no version metadata inside the archive. `[verified 2026-12-24 — inspected
+  with Python zipfile and parsed/extracted with our Rust reader]`. Consequence:
+  extraction needs no Wine; `archive.rs` supports this layout (oddity 9 in
+  `02-invariants.md`).
+- ReShade license: BSD-3-Clause-style text, "Copyright 2014 Patrick Mours. All rights
+  reserved." — compatible with this MIT project; copyright notice must be preserved
+  when redistributing. `[verified 2026-12-24 — LICENSE.md in crosire/reshade]`
+- LeShade installer behavior (`install.py`, read 2026-12-24): extracts
+  `ReShade64.dll`; maps DX11 → `d3d11.dll`, DX12 → `dxgi.dll`, DX10 → `d3d10.dll`,
+  DX9 → `d3d9.dll`, OpenGL → `opengl32.dll`; downloads a Microsoft
+  `d3dcompiler_47.dll` from
+  `https://github.com/Ishidawg/reshade-installer-linux/raw/main/d3dcompiler_dll/{win64,win32}/d3dcompiler_47.dll`
+  into the game dir if absent; creates `reshade-shaders/{Shaders,Textures}`; writes a
+  full `ReShade.ini` `[GENERAL]` section including
+  `IntermediateCachePath=C:\users\steamuser\AppData\Local\Temp\ReShade` (hardcoded
+  steamuser path) and `PreprocessorDefinitions` depth defaults; sets no DLL overrides
+  for DX11 (only wrapper instructions for D3D8/Vulkan); stores manager state in
+  `~/.config/leshade/manager.json`; uninstall deletes `api_dll`, `ReShade*.*`,
+  `reshade*.*`, `renodx*.*`, `reshade-shaders`. `[verified — source read]`
+- SteamTinkerLaunch wiki: DX11 default is `dxgi.dll` (or `d3d11.dll`); claims Wine
+  needs a DLL override (STL sets it); always installs `d3dcompiler_47.dll`; some Proton
+  setups need `WINEDLLOVERRIDES="d3dcompiler_47=n,b"`; warns about `ReShade.ini`
+  line endings. `[verified — wiki read]`
+- Community forum report (2025): AMS2 is DX11; ReShade 6.4.1 works while 6.5.1
+  crashes to desktop; launching via `dxgi.dll` works; LeShade's compatibility list does
+  not mention AMS2. `[community report — needs-verification on this machine]`
+
+### AMS2 under Proton on this machine
+
+- Local compatibility tool: `Proton-CachyOS Latest-x86_64_v3`
+  (`compatibilitytools.d`), prefix `config_info` reports `11.0-100`. `[verified
+  2026-12-24 — inspected on this machine]`
+- Prefix `system32` contains DXVK `dxgi.dll` (5.28 MB, MS Windows PE) and `d3d11.dll`
+  (7.28 MB DXVK), `d3d12.dll`/`d3d12core.dll`, plus Wine's builtin PE
+  `d3dcompiler_47.dll` (370,537 B, marked "for WINE"). `user.reg` has no `DllOverrides`
+  entry for AMS2 (only Proton app-default entries for other apps). `[verified
+  2026-12-24 — inspected prefix files/registry]`
+- Proton-CachyOS `proton` script sets `WINEDLLOVERRIDES` per launch (`dxgi=n`,
+  `d3d11=n`, `d3d12=n`, `d3d10core=n`, `d3d9=n`, `nvapi*=n`, …) and copies
+  `d3dcompiler_*.dll` builtins into the prefix; no user registry edit is required for
+  game-dir native DLLs. `[verified — read the installed proton script]`
+- Wine loader evidence (`dlls/ntdll/unix/loadorder.c`): for non-system-directory DLLs,
+  `get_load_order` runs `version_heuristics`; a DLL with no version resource yields
+  `LO_NATIVE_BUILTIN`, and an unknown vendor falls through to the `{ {0},
+  LO_NATIVE_BUILTIN }` terminator. So an app-local native `dxgi.dll` (or
+  `d3dcompiler_47.dll`) in the game directory is preferred over the prefix builtin
+  under modern Wine/Proton without any override; Proton's `dxgi=n` reinforces it.
+  `[verified — Wine source + Proton script]`
+- ReShade runtime source: default shader search path is `.\`; `EffectSearchPaths`,
+  `TextureSearchPaths`, `PresetPath` are read from `[GENERAL]`; if
+  `IntermediateCachePath` is missing/unresolvable it falls back to the temp dir /
+  `ReShade` instead of failing. Therefore omitting it avoids a hardcoded Windows
+  user path (P3). `[verified — ReShade runtime.cpp]`
+- **Chosen proxy DLL: `dxgi.dll`** (D7) — matches SteamTinkerLaunch's DX11 default and
+  the community report for AMS2; LeShade's `d3d11.dll` mapping is an alternative.
+  Which of the two behaves better in AMS2 is `[assumed]` until tested in-game.
+- **`d3dcompiler_47.dll`:** Wine/Proton provides a builtin, but whether AMS2 + ReShade
+  needs the native Microsoft DLL (LeShade/STL always install one) is
+  `[needs-verification]`. Core accepts an optional user-supplied file and manages it
+  with the same safety rules; it never downloads it (D8).
+
+### Remaining R2 verification (needs a game launch / owner)
+
+- Actually launch AMS2 under Proton with the installed `dxgi.dll` and confirm ReShade
+  loads, renders its overlay, and finds shaders/presets from the seeded INI.
+- Confirm whether the Wine builtin `d3dcompiler_47.dll` suffices, or a native
+  Microsoft DLL is required (and then settle its acquisition/licensing — D8).
+- Pick a recommended ReShade version: v6.9.1 is current and parsed correctly, but
+  community reports mention 6.4.1 working and 6.5.1 crashing; test 6.9.1 in AMS2.
+- Decide payload acquisition UX/licensing (D8) before any frontend download.
 
 ## Steam / Proton mechanics
 
@@ -158,18 +236,27 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   build/run environment**; the sandbox is for research and check-only work.
 - **Sandbox link limitation** `[verified 2026-12-24]`: the agent sandbox (Freedesktop
   SDK 26.08 base) has **no C toolchain** (no cc/gcc/clang, no `libgcc_s`, no `crt1.o`),
-  so linking gnu-target binaries fails inside it even with `rust-lld` (`unable to find
-  library -lgcc_s`). Inside the sandbox: `cargo check` / `clippy` / `fmt` /
-  `check --all-targets` work (no linking required); `cargo build` / `cargo test` must
-  run on the host.
+  so linking gnu-target binaries fails inside it (`unable to find library -lgcc_s`).
+  `cargo check` / `clippy` / `fmt` / `check --all-targets` work without linking. Unit
+  tests **do** run in the sandbox against the static musl target using the `rust-lld`
+  shipped inside the rustup toolchain (no C toolchain or musl sysroot needed):
+  ```sh
+  export PATH="$HOME/.cargo/bin:$HOME/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin:$PATH"
+  export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld
+  cargo test --target x86_64-unknown-linux-musl
+  ```
+  `[verified 2026-12-24 — 54 core tests passed]`. Limitation: crates whose build
+  script / proc macro must compile-and-link a host binary fail in the sandbox (tried
+  `serde_json`/`sha2`/`crc32fast`, reverted — D6). The host stays the canonical
+  `cargo test` environment.
 - **Host status (owner-confirmed 2026-12-24):** flatpak **and** gcc are already
   installed on the host; the scaffold's `cargo test` ran successfully on the host
   (build + link + test end-to-end). Still unconfirmed on the host: GTK4/libadwaita dev
   headers (needed when `gui/` gains real GTK code — dnf-based hosts:
   `gtk4-devel libadwaita-devel`, or build inside `org.gnome.Sdk`), and the GNOME
-  runtime/SDK for the Flatpak packaging phase. wine only if R2 concludes AMS2 needs
-  registry access (it may not — see the ReShade section above and the ModFile finding:
-  native mod install needs no registry at all).
+  runtime/SDK for the Flatpak packaging phase. No Wine is needed for our file-only
+  ReShade DX11 path or native ModFile mod installs (ReShade section above); wine only
+  if a future feature requires prefix registry access.
 
 ### The agent's sandbox (OpenCode runs as a Flatpak app)
 
@@ -209,8 +296,8 @@ The coding agent itself runs sandboxed as Flatpak app `ai.opencode.opencode`
 | Linux angle | Windows-centric target | Linux-native; requires Wine for registry keys; AppImage/Flatpak/AUR/copr packaging |
 | Studies for | mod install semantics, AMS2 content layout | ReShade injection mechanics, prefix handling, Linux packaging |
 
-Both were inspected only at README level on 2026-12-24; deeper source study is a research
-task, not yet scheduled.
+LeShade's installer was read on 2026-12-24 (specifics in the ReShade section above);
+AMS2CM's source was surveyed on 2026-12-24 (specifics in the AMS2CM source map above).
 
 ## Research backlog
 
@@ -224,9 +311,12 @@ task, not yet scheduled.
   touches beyond `UserData/Mods/` (the Example.zip template also shows `GUI/`,
   `Pakfiles/`, `Vehicles/` trees — clarify whether those are copied into the game dir);
   behavior across game updates (trap 1).
-- **R2 — ReShade under Proton for AMS2:** required API/flavor; DLL vs. Vulkan-layer
-  approach; interaction with DXVK/`WINEDLLOVERRIDES`; what LeShade does for D8/Vulkan
-  env vars and whether it applies to AMS2.
+- **R2 — ReShade under Proton for AMS2:** *research largely done 2026-12-24* — AMS2 is
+  DX11; file-only `dxgi.dll` proxy install into the game dir needs no Wine/registry edit
+  (Wine loader + Proton-CachyOS evidence above); setup-exe parsing works without Wine;
+  LeShade/D8 findings recorded. Remaining verification needs a real game launch:
+  ReShade actually loads, whether Wine builtin `d3dcompiler_47.dll` suffices, which
+  ReShade version to recommend; payload acquisition/licensing deferred (D8).
 - **R3 — Prefix landscape:** how to robustly locate the AMS2 prefix across Steam
   (stock/GE), Lutris, Heroic; per-distro differences.
 - **R4 — Packaging survey:** AppImage vs. Flatpak vs. distro repos for our target users

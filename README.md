@@ -4,10 +4,13 @@ Tools for **Automobilista 2 on Linux** — planned: a ReShade installer and a mo
 in the spirit of [AMS2CM](https://github.com/OpenSimTools/AMS2CM) and
 [LeShade](https://github.com/Ishidawg/LeShade).
 
-**Status: scaffold phase.** The cargo workspace (`core`/`gui`; `cli` later) exists with
-stubs — no real application code yet. The technology stack is decided (Rust +
-GTK4/libadwaita via gtk4-rs, Flatpak-first — see `docs/04-open-decisions.md`); research
-tasks R1–R4 are underway (R1 largely answered — see `docs/03-domain-notes.md`).
+**Status: Phase 2 core landed (2026-12-24).** `core` implements the ReShade installer
+end to end — Steam/AMS2 discovery, ReShade setup-exe payload extraction (no Wine),
+versioned state, transactional install/uninstall with safety tests (54 unit tests pass).
+`gui/` is still a placeholder; the mod manager and GUI follow in Phase 3. The technology
+stack is decided (Rust + GTK4/libadwaita via gtk4-rs, Flatpak-first — decisions D1–D8
+in `docs/04-open-decisions.md`); research tasks R1/R2 are largely answered, with
+real in-game ReShade verification still pending — see `docs/03-domain-notes.md`.
 
 ## Start here
 
