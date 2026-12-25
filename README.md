@@ -94,8 +94,10 @@ validation/conflict/state behavior from `core`):
   shown with mutually exclusive radio buttons and an `Active` badge until preset
   add/remove/edit lands in `core`; selection is presentation-only and touches no files.
 - Build requirements: Rust 1.92+ (workspace MSRV set by `gtk4` 0.11.5) and GTK4 >= 4.10
-  + libadwaita >= 1.5 development packages (`pkg-config`). On the current host these
-  dev packages are not installed; see `docs/03-domain-notes.md` ("Dev environment").
+  + libadwaita >= 1.5 development packages (`pkg-config`). The current host has them
+  installed (`gtk4-devel` 4.24.2, `libadwaita-devel` 1.10.0, 2026-12-25), so a plain
+  `cargo run -p ams2-tools-gui` works there with no extra env vars; other machines need
+  the equivalent dev packages — see `docs/03-domain-notes.md` ("Dev environment").
 - Current limitation: the green installed-version label uses `core`'s pinned
   `RESHADE_VERSION` because state schema v1 does not record a payload version (correct
   for the automatic pinned download; see `docs/02-invariants.md` oddity 13).

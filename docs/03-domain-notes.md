@@ -271,14 +271,19 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   -- -D warnings` and `cargo fmt --all -- --check` are clean. (Earlier milestones: 54
   core on 2026-12-24; 70 total = 59 core + 11 CLI; 79 total = 67 core + 12 CLI after
   D8; 85 total = 67 core + 12 CLI + 6 GUI with the initial shell.)
-  The host has GTK **4.24.2** and libadwaita **1.10.0** **runtime** libraries and
-  `gtk4-broadwayd`, but **not** `gtk4-devel`/`libadwaita-devel` dev packages (and sudo
-  requires a password). The 2026-12-25 GUI build used a temporary Fedora 45 devel
-  sysroot extracted to `/tmp/ams2-devel-root` with
-  `PKG_CONFIG_SYSROOT_DIR=/tmp/ams2-devel-root` and `PKG_CONFIG_PATH` pointing at its
-  `usr/lib64/pkgconfig` + `usr/share/pkgconfig`; a persistent host build needs those
-  dev packages (`dnf install gtk4-devel libadwaita-devel`) or builds inside
-  `org.gnome.Sdk`. The GNOME runtime/SDK for Flatpak packaging is still unconfirmed.
+  The host has GTK **4.24.2** and libadwaita **1.10.0** (runtime **and** dev):
+  `gtk4-devel` 4.24.2 and `libadwaita-devel` 1.10.0 were installed on 2026-12-25
+  `[verified 2026-12-25 — rpm -q + pkg-config --modversion on the host]`, so a plain
+  `cargo run -p ams2-tools-gui` / `cargo test` on the host now resolves `gtk4`,
+  `libadwaita-1`, `gdk-pixbuf-2.0`, `pango`, `cairo` and `graphene-gobject-1.0` via
+  system pkg-config with **no** `PKG_CONFIG_*` env vars needed. History: the initial
+  2026-12-25 GUI build used a temporary Fedora 45 devel sysroot extracted to
+  `/tmp/ams2-devel-root` with `PKG_CONFIG_SYSROOT_DIR`/`PKG_CONFIG_PATH`; that
+  workaround is obsolete now that the dev packages are installed (the stale
+  `/tmp/ams2-devel-root` may be deleted). A Fedora 45+ host is the current reference;
+  other distros need their equivalent `gtk4`/`libadwaita` -devel packages. Builds inside
+  `org.gnome.Sdk` remain an option for reproducible packaging; the GNOME runtime/SDK for
+  Flatpak packaging is still unconfirmed.
   No Wine is needed for our file-only ReShade DX11 path or native ModFile mod installs
   (ReShade section above); wine only if a future feature requires prefix registry
   access.
