@@ -30,6 +30,11 @@ const APP_ID: &str = "io.github.wagnrd.Ams2Tools";
 /// GNOME accent blue used for the circular download-progress fill.
 const PROGRESS_BLUE: (f64, f64, f64) = (53.0 / 255.0, 132.0 / 255.0, 228.0 / 255.0);
 
+/// Idle-state indicator glyph: down arrow over a tray line, the same icon the
+/// sidebar empty state uses (owner request 2026-12-25: the header button must
+/// not look like a bare chevron).
+const IDLE_ICON_NAME: &str = "folder-download-symbolic";
+
 enum OperationResult {
     Installed(Result<InstallOutcome, Error>),
     Uninstalled(Result<UninstallOutcome, Error>),
@@ -116,7 +121,7 @@ impl ProgressIndicator {
         spinner.set_halign(gtk::Align::Center);
         spinner.set_valign(gtk::Align::Center);
 
-        let icon = gtk::Image::from_icon_name("go-down-symbolic");
+        let icon = gtk::Image::from_icon_name(IDLE_ICON_NAME);
         icon.set_pixel_size((size - 8).max(12));
         icon.set_halign(gtk::Align::Center);
         icon.set_valign(gtk::Align::Center);
@@ -156,7 +161,7 @@ impl ProgressIndicator {
                 self.icon.remove_css_class("error");
                 match state {
                     IndicatorState::Idle => {
-                        self.icon.set_icon_name(Some("go-down-symbolic"));
+                        self.icon.set_icon_name(Some(IDLE_ICON_NAME));
                         self.icon.add_css_class("dim-label");
                     }
                     IndicatorState::Done => {
@@ -288,6 +293,16 @@ fn on_activate(app: &adw::Application) {
     let ui = build_ui(app);
     ui.reload_session();
     ui.window.present();
+}
+
+thread_local! {
+    /// Strong references keeping every live UI alive.
+    ///
+    /// Widget callbacks capture `Weak<Ui>` to avoid reference cycles, but once
+    /// `on_activate` returned nothing held a strong reference, so every weak
+    /// upgrade failed and the Install button / menu actions silently did
+    /// nothing. This registry is the UI's strong home for its lifetime.
+    static LIVE_UI: RefCell<Vec<Rc<Ui>>> = const { RefCell::new(Vec::new()) };
 }
 
 struct Ui {
@@ -541,7 +556,7 @@ fn build_ui(app: &adw::Application) -> Rc<Ui> {
     empty_box.set_margin_start(24);
     empty_box.set_margin_end(24);
 
-    let empty_icon = gtk::Image::from_icon_name("folder-download-symbolic");
+    let empty_icon = gtk::Image::from_icon_name(IDLE_ICON_NAME);
     empty_icon.set_pixel_size(48);
     empty_icon.add_css_class("dim-label");
 
@@ -586,9 +601,12 @@ fn build_ui(app: &adw::Application) -> Rc<Ui> {
     sidebar_view.set_content(Some(&sidebar_content));
     sidebar_view.add_css_class("sidebar");
 
+    // The split view is the window's content directly (no outer title bar
+    // above it), so the sidebar header bar and the main header bar sit on the
+    // same visual row, like GNOME Calendar/Files.
     let split_view = adw::OverlaySplitView::builder()
         .sidebar_position(gtk::PackType::Start)
-        .collapsed(true)
+        .collapsed(false)
         .show_sidebar(false)
         .enable_hide_gesture(true)
         .enable_show_gesture(true)
@@ -596,13 +614,24 @@ fn build_ui(app: &adw::Application) -> Rc<Ui> {
         .max_sidebar_width(420.0)
         .sidebar_width_fraction(0.32)
         .build();
-    split_view.set_content(Some(&stack));
+
+    // Main content column: its own top header bar carries the window title and
+    // controls, aligned with the sidebar's header bar.
+    let content_toolbar = adw::ToolbarView::new();
+    content_toolbar.add_top_bar(&header);
+    content_toolbar.set_content(Some(&stack));
+
+    split_view.set_content(Some(&content_toolbar));
     split_view.set_sidebar(Some(&sidebar_view));
 
-    let toolbar = adw::ToolbarView::new();
-    toolbar.add_top_bar(&header);
-    toolbar.set_content(Some(&split_view));
-    window.set_content(Some(&toolbar));
+    // GNOME HIG utility-pane pattern: narrow windows collapse the sidebar into
+    // an overlay; wide windows push the content aside instead.
+    let breakpoint = adw::Breakpoint::new(
+        adw::BreakpointCondition::parse("max-width: 700sp").expect("valid condition"),
+    );
+    breakpoint.add_setter(&split_view, "collapsed", Some(&glib::Value::from(true)));
+    window.add_breakpoint(breakpoint);
+    window.set_content(Some(&split_view));
 
     let ui = Rc::new(Ui {
         window,
@@ -642,6 +671,7 @@ fn build_ui(app: &adw::Application) -> Rc<Ui> {
         about_action,
     });
     ui.wire_events();
+    LIVE_UI.with(|live| live.borrow_mut().push(Rc::clone(&ui)));
     ui
 }
 

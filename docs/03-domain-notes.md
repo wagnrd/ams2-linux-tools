@@ -325,12 +325,20 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   8 headless unit tests.
 - **GTK/libadwaita activity-widget facts (2026-12-25):** `[verified against the host
   libadwaita 1.10 GIR/docs]` `AdwOverlaySplitView` with `collapsed = true` presents its
-  sidebar as an overlay above the content, and `show-sidebar` controls visibility;
-  `sidebar-position = START` puts it on the left. `[verified in code/tests]` GTK4's
-  `GtkProgressBar::pulse()` supplies indeterminate activity without custom CSS, while a
-  small `GtkDrawingArea` draw function supplies the circular blue-pie download fill.
-  `[needs-verification]` whether an inner sidebar `AdwHeaderBar` would otherwise draw
-  duplicate window controls; the GUI disables its start/end title buttons defensively.
+  sidebar as an overlay above the content, and `collapsed = false` pushes the content
+  aside side-by-side (the GNOME Calendar/Files utility-pane morph); `show-sidebar`
+  controls visibility; `sidebar-position = START` puts it on the left. `[verified in
+  code/tests]` GTK4's `GtkProgressBar::pulse()` supplies indeterminate activity without
+  custom CSS, while a small `GtkDrawingArea` draw function supplies the circular
+  blue-pie download fill. `[verified against the host GIR + gtk4-rs 0.9.2]`
+  `AdwBreakpoint` (`condition` string like `max-width: 700sp`, parsed via
+  `BreakpointCondition::parse`) attaches to an `AdwApplicationWindow` with
+  `add_breakpoint` — which in the gtk4-rs bindings takes the `Breakpoint` **by value**,
+  not by reference — and `Breakpoint::add_setter(&object, "property", Some(&Value))`
+  sets/restores the property while the breakpoint is active. The inner sidebar
+  `AdwHeaderBar` needs its start/end title buttons disabled defensively; the GUI
+  disables them and the breakpoint keeps one shared title-bar row (main header bar
+  becomes the split view content's top bar).
 
 ### The agent's sandbox (OpenCode runs as a Flatpak app)
 

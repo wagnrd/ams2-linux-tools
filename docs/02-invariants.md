@@ -200,3 +200,12 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
     ReShade Install button is insensitive and labeled `Installing`; menu actions stay
     disabled (D12). Progress callbacks run on the caller's thread and add no dependencies
     or background threads in `core`.
+15. **Every widget callback capturing `Weak<Ui>` depends on a strong home for the UI**
+    `[verified in code 2026-12-25 — this caused the dead Install button]`. `build_ui`
+    keeps the app's `Rc<Ui>` alive in the thread-local `LIVE_UI` registry so the
+    `Weak<Ui>` captures inside closures upgrade successfully; without it, the only strong
+    reference was dropped when `on_activate` returned and every callback became a silent
+    no-op (buttons appeared unresponsive with no error anywhere). Any future code that
+    creates a UI outside `build_ui` (e.g. a second window) must register its strong
+    reference the same way; conversely, do not "fix" dead UI by leaking strong cycles —
+    the registry is the intended lifetime owner.

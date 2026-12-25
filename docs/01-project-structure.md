@@ -219,10 +219,17 @@ domain logic:
     and errors are shown in `AdwAlertDialog` summaries from `model.rs`.
 - **Activity sidebar (D12):** a flat header `GtkToggleButton` on the left of the main
   `AdwHeaderBar` shows the shared `ProgressIndicator` (cairo blue-pie fill, spinner,
-  idle/down arrow, done/error icons). Clicking it opens an `AdwOverlaySplitView`
-  sidebar (start position, collapsed overlay mode) with its own header bar, an overview
-  card using the same overall indicator, and one `.card` row per download/install.
-  `ActivityList` in `model.rs` is the pure, unit-tested state; download bytes arrive via
+  idle `folder-download-symbolic` down-arrow-over-tray glyph — same icon as the sidebar
+  empty state, done/error icons). Clicking it reveals an `AdwOverlaySplitView` sidebar
+  with its own header bar (titled `Activity`), an overview card using the same overall
+  indicator, and one `.card` row per download/install. The split view **is** the
+  window's content directly and morphs with window width (GNOME Calendar/Files
+  utility-pane pattern): an `AdwBreakpoint` (`max-width: 700sp`) sets
+  `collapsed = true` so narrow windows get an overlay sidebar, while wide windows
+  (`collapsed = false`) push the main content aside. The main `AdwHeaderBar` lives in
+  a `ToolbarView` that is the split view's content, so the sidebar header bar and the
+  main header bar form one visual title-bar row. `ActivityList` in `model.rs` is the
+  pure, unit-tested state; download bytes arrive via
   `Session::install_reshade_downloaded_with_progress()` → `std::sync::mpsc` → 50 ms
   `glib` timeout poll. Indeterminate work pulses a `GtkProgressBar`; completed/failed
   rows show check/error indicators. Late progress events cannot overwrite final state.

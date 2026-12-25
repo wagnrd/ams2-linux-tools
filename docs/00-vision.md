@@ -59,7 +59,7 @@ work, what its mod formats are, and how ReShade attaches to it.
 | Frontend layering: `core::Session` facade, independent thin CLI/GUI wrappers, hand-written CLI parser, reversibility rule P6 | `04-open-decisions.md` D9 |
 | Frontend coverage: GUI has all functionality; CLI covers basic install/uninstall/check/etc.; fine editing and multi-step processes are GUI-only; CLI-complex features must be flagged to the owner, who decides | `04-open-decisions.md` D10 |
 | Initial GUI shell (GTK4/libadwaita over `core::Session`, startup ReShade status, install/uninstall flows, placeholder presets) and pinned GUI deps | `04-open-decisions.md` D11 |
-| GUI activity sidebar: header progress button, sliding left sidebar, per-download/install cards and progress callbacks | `04-open-decisions.md` D12 |
+| GUI activity sidebar: header progress button, width-morphing left sidebar (overlay narrow / push-wide), per-download/install cards and progress callbacks | `04-open-decisions.md` D12 |
 | Safety invariants bind all future code | `02-invariants.md` |
 
 ## Roadmap (sketch — evolves in `04-open-decisions.md`)

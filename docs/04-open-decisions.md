@@ -373,19 +373,26 @@ recorded here.
     `install_reshade_downloaded()` API remains for the CLI.
   - **Header button + sidebar use one indicator widget.** `ProgressIndicator` is a
     `gtk::Stack` of a custom cairo DrawingArea (GNOME-blue pie fill), `GtkSpinner` and an
-    icon (`go-down-symbolic` idle, `object-select-symbolic` done,
+    icon (`folder-download-symbolic` idle, `object-select-symbolic` done,
     `dialog-error-symbolic` failed). The header `GtkToggleButton` (flat, accessible
     label) shows the overall state; the sidebar overview card shows the same state; each
     activity row card reuses the per-task state plus a detailed `GtkProgressBar`
     (fraction for sized downloads, pulsing while indeterminate, full/empty when
     done/failed).
-  - **Sidebar is an `AdwOverlaySplitView`.** `sidebar_position = START`,
-    `collapsed = true` (so the sidebar slides in as an overlay, like GNOME Calendar's
-    left pane), min/max width 320/420 px, show/hide gestures enabled. The header
-    toggle button and `show-sidebar` notify are kept in sync; the sidebar has its own
-    `AdwHeaderBar` with title buttons disabled and a close button. No custom CSS:
-    libadwaita `.card`/`.heading`/`.caption`/`.dim-label`/`.error`/`.success`/`.accent`
+  - **Sidebar is an `AdwOverlaySplitView` that morphs with window width** (owner
+    review 2026-12-25: "like GNOME Calendar/Files", HIG utility-pane pattern). The
+    split view is the window's content directly — no outer title bar above it — so
+    the sidebar's `AdwHeaderBar` (titled `Activity`) and the main header bar share
+    one visual title-bar row. An `AdwBreakpoint` (`max-width: 700sp`) sets
+    `collapsed = true` on narrow windows, where the sidebar shows as an overlay; on
+    wide windows `collapsed = false` and the sidebar pushes the whole app aside.
+    Min/max sidebar width 320/420 px; show/hide gestures enabled; the header toggle
+    button and `show-sidebar` notify are kept in sync. No custom CSS: libadwaita
+    `.card`/`.heading`/`.caption`/`.dim-label`/`.error`/`.success`/`.accent`
     classes only.
+  - **Idle indicator icon is `folder-download-symbolic`** (down arrow over a tray
+    line), the same glyph the sidebar empty state uses — not a bare chevron
+    (`go-down-symbolic`).
   - **Busy ReShade header.** During a mutation the section spinner/busy text remains and
     the Install button stays visible but **insensitive with label `Installing`** (this
     supersedes D11's "hide the button while busy" for the install/download path); menu
@@ -397,5 +404,7 @@ recorded here.
 - Consequences: future operations that gain measurable progress should report through the
   same `core` callback pattern and `ActivityList`; the sidebar currently retains
   completed/failed rows for the lifetime of the process (no persistence yet).
-- Revisit trigger: owner wants the sidebar to push content instead of overlaying, needs
-  persistent activity history, or future operations expose different progress semantics.
+- Revisit trigger: the width-morph (`700sp` breakpoint, overlay-narrow /
+  push-wide) landed 2026-12-25 after owner review; revisit the threshold if owner
+  feedback wants a different breakpoint, plus persistent activity history, or future
+  operations expose different progress semantics.
