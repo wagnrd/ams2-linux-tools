@@ -344,6 +344,19 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   `AdwHeaderBar` needs its start/end title buttons disabled defensively; the GUI
   disables them and the breakpoint keeps one shared title-bar row (main header bar
   becomes the split view content's top bar).
+- **Owner session theme is `adw-gtk3` and themed `GtkSpinner` rendered blank**
+  `[theme verified via gsettings 2026-12-26; causation needs-verification until the
+  owner confirms the `ArcSpinner` fix]`. The owner's GNOME session uses the community
+  `adw-gtk3` theme (GTK3-era styling applied to GTK4 apps). Owner report 2026-12-26:
+  during the install phase the header indicator showed no spinner while the cairo-drawn
+  download pie rendered fine — consistent with the themed `GtkSpinner` paintable not
+  rendering under that theme. Mitigation (implemented 2026-12-26): all indeterminate
+  motion is now the custom-drawn `ArcSpinner` (cairo ring + rotating arc on a
+  `DrawingArea`, oddity 16 in `docs/02-invariants.md`), which shares the proven cairo
+  render path. If the owner still sees no spinner during install after this fix, the
+  cause is likely that the install phase is simply very short (checksum + extract +
+  copy of the pinned payload), not a rendering issue — measure phase durations before
+  drawing further conclusions.
 
 ### The agent's sandbox (OpenCode runs as a Flatpak app)
 

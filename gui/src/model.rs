@@ -406,26 +406,6 @@ impl ActivityList {
     }
 }
 
-/// Short summary shown in the sidebar overview card above the activity rows.
-#[must_use]
-pub fn activity_overview_text(activity: &ActivityList) -> String {
-    let total = activity.tasks().len();
-    let active = activity
-        .tasks()
-        .iter()
-        .filter(|task| task.is_active())
-        .count();
-    if total == 0 {
-        "No downloads or installs yet".to_string()
-    } else if active == 0 {
-        "All downloads and installs finished".to_string()
-    } else if active == 1 {
-        "1 download or install in progress".to_string()
-    } else {
-        format!("{active} downloads or installs in progress")
-    }
-}
-
 /// Format the structured `InstallOutcome` for the GUI result dialog.
 #[must_use]
 pub fn install_summary(outcome: &InstallOutcome) -> String {
@@ -668,10 +648,6 @@ mod tests {
 
         let mut activity = ActivityList::new();
         assert_eq!(activity.overall_indicator(), IndicatorState::Idle);
-        assert_eq!(
-            activity_overview_text(&activity),
-            "No downloads or installs yet"
-        );
 
         let download_id = activity.start(
             download_task_name(),
@@ -681,10 +657,6 @@ mod tests {
             },
         );
         assert_eq!(activity.overall_indicator(), IndicatorState::Loading);
-        assert_eq!(
-            activity_overview_text(&activity),
-            "1 download or install in progress"
-        );
         assert_eq!(
             activity.task(download_id).unwrap().indicator(),
             IndicatorState::Loading
@@ -717,10 +689,6 @@ mod tests {
             activity.overall_indicator(),
             IndicatorState::Progress(expected)
         );
-        assert_eq!(
-            activity_overview_text(&activity),
-            "2 downloads or installs in progress"
-        );
 
         // Switching a task to installing shows a spinner for that row.
         assert!(activity.apply_progress(download_id, InstallProgress::Installing));
@@ -745,10 +713,6 @@ mod tests {
 
         assert!(activity.complete(download_id, "Installed"));
         assert_eq!(activity.overall_indicator(), IndicatorState::Idle);
-        assert_eq!(
-            activity_overview_text(&activity),
-            "All downloads and installs finished"
-        );
         assert_eq!(
             activity.task(download_id).unwrap().indicator(),
             IndicatorState::Done

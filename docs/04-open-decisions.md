@@ -347,7 +347,7 @@ recorded here.
   owner wants layout/feature changes; Flatpak packaging (D4) replaces the provisional
   app-id/build setup.
 
-## D12 — GUI activity sidebar, progress indicators & busy install button — **decided** (2026-12-25)
+## D12 — GUI activity sidebar, progress indicators & busy install button — **decided** (2026-12-25; owner-review round 2 on 2026-12-26)
 
 - Context: the owner asked for a GNOME-style activity surface: a header-bar button on
   the left showing overall download/install progress, opening a sliding left sidebar
@@ -357,7 +357,7 @@ recorded here.
 - Decision:
   - **Activity model stays pure and tested.** `gui/src/model.rs` gains
     `ActivityList`/`ActivityTask`/`ActivityStatus`/`IndicatorState`, task-name helpers,
-    byte formatting, `overall_indicator()` and `activity_overview_text()`. It aggregates
+    byte formatting and `overall_indicator()`. It aggregates
     only *active* tasks: measurable sized downloads contribute to one overall blue-pie
     fraction; installs/uninstalls without measurable progress contribute a loading
     spinner; no active tasks means the idle down-arrow state. Late progress events for
@@ -372,13 +372,27 @@ recorded here.
     `std::sync::mpsc` channel + a 50 ms `glib::timeout_add_local` poll. The plain
     `install_reshade_downloaded()` API remains for the CLI.
   - **Header button + sidebar use one indicator widget.** `ProgressIndicator` is a
-    `gtk::Stack` of a custom cairo DrawingArea (GNOME-blue pie fill), `GtkSpinner` and an
-    icon (`folder-download-symbolic` idle, `object-select-symbolic` done,
-    `dialog-error-symbolic` failed). The header `GtkToggleButton` (flat, accessible
-    label) shows the overall state; the sidebar overview card shows the same state; each
+    `gtk::Stack` of a custom cairo DrawingArea (GNOME-blue pie fill), a custom-drawn
+    `ArcSpinner` (see below) and an icon (`folder-download-symbolic` idle,
+    `object-select-symbolic` done, `dialog-error-symbolic` failed). The header
+    `GtkToggleButton` (flat, accessible label) shows the overall state; each
     activity row card reuses the per-task state plus a detailed `GtkProgressBar`
     (fraction for sized downloads, pulsing while indeterminate, full/empty when
     done/failed).
+  - **Owner-review round 2 (2026-12-26): no sidebar close button, no sidebar
+    overview card.** The header toggle button already shows the overall state and
+    toggles the sidebar, and the sidebar's own header plus activity rows already
+    communicate everything; the extra `×` button and "Overview" card were redundant
+    and were removed (with `model::activity_overview_text()`).
+  - **Indeterminate spinner is custom-drawn (`ArcSpinner`), not `GtkSpinner`.**
+    Owner report 2026-12-26: during the install phase the header button showed no
+    spinner. The owner's session theme is `adw-gtk3` (a GTK3-era community theme);
+    the cairo-drawn pie renders fine under it but the themed `GtkSpinner` did not
+    (see `docs/03-domain-notes.md`). `ArcSpinner` draws a neutral ring plus a
+    rotating GNOME-blue arc on a `DrawingArea` driven by a 30 ms
+    `glib::timeout_add_local`, so the indeterminate state is theme-independent.
+    It backs both the `ProgressIndicator` and the ReShade section header's busy
+    spinner.
   - **Sidebar is an `AdwOverlaySplitView` that morphs with window width** (owner
     review 2026-12-25: "like GNOME Calendar/Files", HIG utility-pane pattern). The
     split view is the window's content directly — no outer title bar above it — so

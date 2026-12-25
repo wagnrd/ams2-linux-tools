@@ -190,8 +190,8 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
     truth. Revisit with real version tracking in core/state (tracked in
     `05-reshade-parity.md`).
 14. **Activity progress is UI state only; domain truth still comes from `core`**
-    `[verified in code/tests 2026-12-25]`. The GUI header button, sidebar overview and
-    per-row indicators are derived from `gui/src/model.rs::ActivityList`, never from a
+    `[verified in code/tests 2026-12-25]`. The GUI header button and per-row
+    indicators are derived from `gui/src/model.rs::ActivityList`, never from a
     second source of domain truth. Overall progress aggregates only *active* tasks with
     a known total; installs/uninstalls without measurable progress produce a loading
     spinner, and an empty/finished set produces the idle down arrow. Worker progress
@@ -209,3 +209,11 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
     creates a UI outside `build_ui` (e.g. a second window) must register its strong
     reference the same way; conversely, do not "fix" dead UI by leaking strong cycles —
     the registry is the intended lifetime owner.
+16. **Indeterminate spinners are custom-drawn (`ArcSpinner`), never `GtkSpinner`**
+    `[owner report 2026-12-26: themed `GtkSpinner` rendered blank during the install
+    phase; the owner's session theme is `adw-gtk3`, a GTK3-era community theme — see
+    `docs/03-domain-notes.md`]`. `ArcSpinner` draws a neutral ring plus a rotating
+    GNOME-blue arc on a `DrawingArea` via a 30 ms `glib::timeout_add_local`, the same
+    cairo path that provably renders under the owner's theme (the download pie). Keep
+    indeterminate motion theme-independent: do not reintroduce `gtk::Spinner` in the
+    GUI.
