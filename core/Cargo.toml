@@ -11,3 +11,10 @@ workspace = true
 
 [dependencies]
 miniz_oxide = "0.9.1"
+# ReShade auto-download (D8, updated 2026-12-25): blocking HTTPS client with
+# rustls + `ring` (avoiding aws-lc-rs' extra native build tooling) and static
+# Mozilla roots (independent of the Flatpak/host CA store). Licenses:
+# ureq MIT/Apache-2.0, rustls Apache-2.0/ISC/MIT, ring Apache-2.0/ISC,
+# webpki-roots CDLA-Permissive-2.0.
+ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "=0.23.48", default-features = false, features = ["ring"] }

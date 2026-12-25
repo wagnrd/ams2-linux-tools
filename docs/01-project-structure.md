@@ -1,10 +1,10 @@
 # 01 — Project Structure
 
-- Status: **Phase 2 core + CLI landed 2026-12-25** — `core` implements the ReShade
-  installer plus the `Session` facade and status inspection (59 unit tests); `cli/` is
-  the headless frontend over `core` (11 unit tests); `gui/` is still a placeholder
-  (D2); layout per D1/D3/D4/D9. Update this file in the same commit that changes the
-  layout — rule I1.
+- Status: **Phase 2 core + CLI landed, including pinned ReShade auto-download
+  (2026-12-25)** — `core` implements the ReShade installer, pinned verified download,
+  the `Session` facade and status inspection (67 unit tests); `cli/` is the headless
+  frontend over `core` (12 unit tests); `gui/` is still a placeholder (D2); layout per
+  D1/D3/D4/D8/D9. Update this file in the same commit that changes the layout — rule I1.
 
 ## Current layout (2026-12-25, Phase 2 core + CLI)
 
@@ -16,7 +16,7 @@ ams2-tools/
 ├── .gitignore                 # includes target/ (cargo build output)
 ├── Cargo.toml                 # cargo workspace root (members: core, cli, gui)
 ├── core/                      # crate: ALL domain logic, zero GUI deps
-│   ├── Cargo.toml             # single dep: miniz_oxide = "0.9.1" (D6)
+│   ├── Cargo.toml             # deps: miniz_oxide + ureq/rustls auto-download (D6/D8)
 │   └── src/
 │       ├── lib.rs             # module wiring + top-level re-exports
 │       ├── error.rs           # Error enum shared across modules
@@ -31,6 +31,7 @@ ams2-tools/
 │       ├── session.rs         # Session facade used by CLI + future GUI (D9)
 │       └── reshade/
 │           ├── mod.rs         # module re-exports
+│           ├── download.rs    # pinned ReShade 6.9.1 HTTPS download + SHA-256 check (D8)
 │           ├── payload.rs     # DllPayload: ReShade setup .exe / DLL validation
 │           ├── config.rs      # ReShade.ini seed + shader dir names (incl. root)
 │           ├── status.rs      # read-only: managed-file health, shader dirs, unmanaged targets
@@ -78,9 +79,17 @@ provides GTK4/libadwaita dev libraries — then pin exact versions per D1.
   self-extracting setup exe: PE stub + ZIP payload whose central-directory offsets must
   be re-anchored, plus an Authenticode blob appended after the EOCD. Stored + deflate
   (via `miniz_oxide`), CRC-32 check, size limits; ZIP64, encryption, multi-disk rejected.
+- **`reshade::download`** — auto-download path (D8): `fetch_pinned_setup()` fetches the
+  pinned ReShade 6.9.1 setup executable over HTTPS (`ureq` + `rustls`/`ring` + static
+  Mozilla roots) into memory, enforcing HTTPS-only, limited redirects, connect/read/
+  global timeouts, a 64 MiB size cap, and the pinned setup SHA-256 before any parsing or
+  install. Constants (`RESHADE_VERSION`, `RESHADE_SETUP_URL`, `RESHADE_SETUP_SHA256`,
+  `RESHADE_LICENSE`) are re-exported for frontend notices. Transport is injectable for
+  offline unit tests; explicit local payloads never call this module.
 - **`reshade::payload`** — `DllPayload` validates a PE DLL and checks its architecture
-  against the game executable. Accepts a ReShade setup `.exe` (extracts
-  `ReShade64.dll`/`ReShade32.dll` from the appended ZIP) or a standalone DLL. No Wine.
+  against the game executable. Accepts a ReShade setup `.exe` or standalone DLL as a
+  path or in-memory bytes (extracts `ReShade64.dll`/`ReShade32.dll` from the appended
+  ZIP); downloaded payloads record `URL#ReShade64.dll` as their source. No Wine.
 - **`reshade::config`** — the create-only seed `ReShade.ini` (`[GENERAL]`, CRLF, relative
   shader search paths, omits `IntermediateCachePath`) and the shader directory names
   (`SHADER_ROOT_DIR = reshade-shaders`, `SHADER_DIR`, `TEXTURE_DIR`).
@@ -97,8 +106,9 @@ provides GTK4/libadwaita dev libraries — then pin exact versions per D1.
 - **`session.rs`** — `Session` facade for frontends (D9): `discover()` (from `$HOME`
   and `$XDG_STATE_HOME`), `discover_in(home, xdg_state_home)` for deterministic tests,
   `game()`, `state_path()`, `history()`, `status()`, `install_reshade(payload_path,
-  hlsl_compiler_path)`, `uninstall_reshade()`. Wraps payload validation + state + core
-  ReShade logic; no frontend duplicates this sequence.
+  hlsl_compiler_path)` (explicit local payload, no network), `install_reshade_downloaded(
+  hlsl_compiler_path)` (D8 pinned download path), `uninstall_reshade()`. Wraps payload
+  validation + state + core ReShade logic; no frontend duplicates this sequence.
 - **`state.rs`** — versioned state document (`STATE_VERSION = 1`) stored at
   `$XDG_STATE_HOME/ams2-tools/state.json` (absolute path only) or fallback
   `$HOME/.local/state/ams2-tools/state.json`. Records per-game `game_root` (canonical
@@ -122,17 +132,25 @@ provides GTK4/libadwaita dev libraries — then pin exact versions per D1.
   `reshade install --payload <PATH> [--hlsl-compiler <PATH>]`; `--help`/`-h`
   (per-command too); `--version`/`-V`. See `README.md` for usage examples.
 - All mutation, validation, conflict handling and state logic stay in `core`; CLI
-  adds no safety rules and has no network code. Unit tests cover parser/help behavior
-  and rendering (11 tests); core `Session` tests cover the full install → status →
-  idempotent reinstall → uninstall → idempotent uninstall cycle on fake fixtures.
+  adds no safety rules and has no network code of its own. `reshade install` without
+  `--payload` prints a download notice (version/URL/license/SHA-256) to stderr and calls
+  `install_reshade_downloaded`; with `--payload` it calls `install_reshade` and never
+  triggers any download. Unit tests cover parser/help behavior and rendering (12 tests);
+  core `Session` tests cover the full install → status → idempotent reinstall →
+  uninstall → idempotent uninstall cycle on fake fixtures, plus the downloaded-payload
+  path (URL source, invalid download leaves game/state untouched).
 
 ### Dependency policy (D6)
 
-`core` has one direct dependency: `miniz_oxide = "0.9.1"` (pure Rust, no build script;
-MIT OR Zlib OR Apache-2.0; pulls `adler2`, 0BSD OR MIT OR Apache-2.0). No proc-macro or
-build-script dependencies — this keeps builds simple on the host and minimizes supply
-chain. Everything else (SHA-256, JSON, VDF,
-PE, ZIP reader) is hand-written and tested in-crate.
+`core`'s original direct dependency is `miniz_oxide = "0.9.1"` (pure Rust, no build
+script; MIT OR Zlib OR Apache-2.0; pulls `adler2`, 0BSD OR MIT OR Apache-2.0). For D8
+auto-download it additionally has pinned `ureq = "=3.6.0"` (MIT OR Apache-2.0; rustls
+without a bundled provider + webpki roots) and `rustls = "=0.23.48"` (Apache-2.0 OR ISC
+OR MIT) with the `ring` provider (Apache-2.0 AND ISC; via `cc`) and static
+`webpki-roots` (CDLA-Permissive-2.0). No proc-macro machinery; `ring` adds a build
+script/C toolchain requirement, so host remains the canonical build environment and
+Flatpak needs the SDK toolchain. Everything else (SHA-256, JSON, VDF, PE, ZIP reader)
+is hand-written and tested in-crate. See D6 (amended 2026-12-25).
 
 ## Planned GUI layer (Phase 3 — not implemented yet, D9)
 
@@ -146,7 +164,10 @@ libraries and Phase 3 frontend work starts. Its interface is planned around the 
 - Actions: file chooser(s) for the local ReShade setup `.exe`/DLL and optional
   `d3dcompiler_47.dll`; call `install_reshade()` / `uninstall_reshade()` off the GTK
   main thread; render the structured `InstallOutcome`/`UninstallOutcome` (created,
-  replaced, removed, kept_modified, skipped_existing, dirs created/removed/kept).
+  replaced, removed, kept_modified, skipped_existing, dirs created/removed/kept). For
+  D8 auto-download the GUI must show the same version/URL/license/checksum notice and
+  only call `install_reshade_downloaded()` after the user's explicit install action
+  without a chosen local payload; it uses `RESHADE_*` constants from `core`.
 - Safety UX: confirmation dialog before uninstall; surface `Error::Conflict` /
   `Error::State` and modified-file/unmanaged-path status directly from core data; never
   overwrite or silently discard user files.
@@ -161,7 +182,7 @@ Crate responsibilities (D3):
 
 | Crate | May contain | Must NOT contain |
 | --- | --- | --- |
-| `core` | prefix/Steam discovery, path resolution, archive extraction, ReShade install/uninstall, session facade, status inspection, mod operations, state persistence | any GTK/UI dependency; network downloads; user-interface concerns of any kind |
+| `core` | prefix/Steam discovery, path resolution, archive extraction, pinned ReShade download, ReShade install/uninstall, session facade, status inspection, mod operations, state persistence | any GTK/UI dependency; arbitrary/unpinned network access; user-interface concerns of any kind |
 | `gui` | windows, widgets, dialogs; presentation logic binding to `core::Session` | business/domain logic that belongs in `core` |
 | `cli` | argument parsing, headless commands over `core::Session`, presentation formatting, exit codes | domain logic, filesystem mutations, conflict resolution |
 

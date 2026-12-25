@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use crate::error::{Error, Result};
 use crate::game::{self, Ams2Install};
 use crate::reshade::status::{self, ReShadeStatus};
-use crate::reshade::{self, DllPayload, InstallOutcome, UninstallOutcome};
+use crate::reshade::{self, DllPayload, InstallOutcome, UninstallOutcome, download};
 use crate::state::{self, HistoryEntry, StateStore};
 
 /// A discovered AMS2 installation together with its opened persistent state.
@@ -82,13 +82,47 @@ impl Session {
         hlsl_compiler_path: Option<&Path>,
     ) -> Result<InstallOutcome> {
         let payload = DllPayload::from_reshade_package(payload_path, self.install.arch)?;
+        self.install_with_payload(&payload, hlsl_compiler_path)
+    }
+
+    /// Download the pinned ReShade setup (D8), verify it, and install/update ReShade.
+    ///
+    /// Only call this when the user did not supply a local payload: downloading
+    /// is the user-visible opt-in alternative to `install_reshade`. Download or
+    /// checksum failures return before any game-dir or state mutation.
+    pub fn install_reshade_downloaded(
+        &mut self,
+        hlsl_compiler_path: Option<&Path>,
+    ) -> Result<InstallOutcome> {
+        let bytes = download::fetch_pinned_setup()?;
+        self.install_reshade_from_downloaded_bytes(bytes, hlsl_compiler_path)
+    }
+
+    fn install_reshade_from_downloaded_bytes(
+        &mut self,
+        bytes: Vec<u8>,
+        hlsl_compiler_path: Option<&Path>,
+    ) -> Result<InstallOutcome> {
+        let payload = DllPayload::from_reshade_package_bytes(
+            bytes,
+            self.install.arch,
+            download::RESHADE_SETUP_URL,
+        )?;
+        self.install_with_payload(&payload, hlsl_compiler_path)
+    }
+
+    fn install_with_payload(
+        &mut self,
+        payload: &DllPayload,
+        hlsl_compiler_path: Option<&Path>,
+    ) -> Result<InstallOutcome> {
         let hlsl_compiler = match hlsl_compiler_path {
             Some(path) => Some(DllPayload::from_dll_file(path, self.install.arch)?),
             None => None,
         };
         reshade::install(
             &self.install,
-            &payload,
+            payload,
             hlsl_compiler.as_ref(),
             &mut self.state,
         )
@@ -379,6 +413,67 @@ mod tests {
             fs::read_to_string(fx.game_file(RESHADE_INI_NAME)).unwrap(),
             "user config\r\n"
         );
+        fx.cleanup();
+    }
+
+    fn fake_setup_exe(dll: &[u8]) -> Vec<u8> {
+        let zip = crate::archive::test_support::build_zip(&[("ReShade64.dll", dll)], true);
+        let mut setup = Vec::new();
+        setup.extend_from_slice(&fake_pe(0x014c));
+        setup.extend_from_slice(&zip);
+        setup
+    }
+
+    #[test]
+    fn downloaded_payload_installs_records_url_source_and_uninstalls_cleanly() {
+        let mut fx = Fixture::new("downloaded-roundtrip");
+        let setup = fake_setup_exe(&fake_dll(0x8664));
+
+        let outcome = fx
+            .session
+            .install_reshade_from_downloaded_bytes(setup, None)
+            .unwrap();
+        assert!(outcome.mutated());
+        let status = fx.session.status().unwrap();
+        assert!(status.installed());
+        let record = status.record.as_ref().unwrap();
+        assert_eq!(
+            record.payload_source,
+            format!("{}#ReShade64.dll", download::RESHADE_SETUP_URL)
+        );
+
+        // Same payload again is an idempotent no-op.
+        let setup = fake_setup_exe(&fake_dll(0x8664));
+        let second = fx
+            .session
+            .install_reshade_from_downloaded_bytes(setup, None)
+            .unwrap();
+        assert!(!second.mutated());
+        assert_eq!(fx.session.history().len(), 1);
+
+        let uninstall = fx.session.uninstall_reshade().unwrap();
+        assert!(uninstall.mutated());
+        assert!(!fx.game_file(PROXY_DLL_NAME).exists());
+        assert!(!fx.session.status().unwrap().installed());
+        fx.cleanup();
+    }
+
+    #[test]
+    fn invalid_downloaded_payload_leaves_game_dir_and_state_untouched() {
+        let mut fx = Fixture::new("downloaded-invalid");
+        let error = fx
+            .session
+            .install_reshade_from_downloaded_bytes(b"not a setup executable".to_vec(), None)
+            .unwrap_err();
+        assert!(
+            matches!(error, Error::Archive(_) | Error::Payload(_)),
+            "got {error:?}"
+        );
+        assert!(!fx.game_file(PROXY_DLL_NAME).exists());
+        assert!(!fx.game_file(RESHADE_INI_NAME).exists());
+        assert!(!fx.game_file(SHADER_ROOT_DIR).exists());
+        assert_eq!(fx.session.history().len(), 0);
+        assert!(!fx.session.state_path().exists());
         fx.cleanup();
     }
 }

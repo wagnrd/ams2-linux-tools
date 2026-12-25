@@ -75,7 +75,9 @@ recorded here.
   truly needs (expect at minimum `filesystem=home` for game/prefix access; network only
   where a feature requires it, per P5) and **never relies on `flatpak-spawn --host` or any
   other host escape**. The app's sandbox permissions are product surface: minimal,
-  documented, user-visible. See trap 5 in `02-invariants.md`.
+  documented, user-visible. See trap 5 in `02-invariants.md`. Auto-download (D8, decided
+  2026-12-25) is such a feature: when the manifest lands it must declare network access
+  (`--share=network`) explicitly and document that it is needed for no-payload installs.
 
 ## D5 — License — **decided: MIT** (2026-12-24)
 
@@ -84,33 +86,47 @@ recorded here.
 - Consequence: invariant I4; `LICENSE` file at repo root; third-party code must be
   license-compatible.
 
-## D6 — Core dependencies & hand-written codecs — **decided: minimal pure-Rust deps** (2026-12-24)
+## D6 — Core dependencies & hand-written codecs — **decided: minimal pure-Rust deps** (2026-12-24; amended 2026-12-25 for D8)
 
 - Context: Phase 2 `core` needs SHA-256, JSON, VDF, PE and ZIP parsing. Initial
   candidates (`serde_json`, `sha2`, `crc32fast`) require build scripts / proc-macro
   machinery that cannot compile in the agent sandbox (no host C toolchain; see
   `03-domain-notes.md`), and each adds supply-chain surface for small, well-specified
   formats.
-- Decision: `core` depends only on **`miniz_oxide = "0.9.1"`** (pure Rust deflate/inflate,
+- Decision: `core` depends on **`miniz_oxide = "0.9.1"`** (pure Rust deflate/inflate,
   no build script; MIT OR Zlib OR Apache-2.0; pulls `adler2`, 0BSD OR MIT OR
   Apache-2.0). SHA-256, JSON, VDF, PE header inspection and the read-only ZIP reader are
   hand-written in `core` with unit tests (SHA-256 known vectors, JSON/VDF shape tests,
   synthetic ZIP/SFX tests, real ReShade 6.9.1 extraction verified).
-- Rationale: keeps `unsafe_code = "deny"` easy to maintain, no proc-macro/build-script
-  deps keeps sandbox musl tests and audits simple, and the parsers are narrow
-  (read-only, bounded, single-entry ZIP extraction into memory).
+  - **Amended 2026-12-25 (D8 auto-download):** `core` additionally depends on pinned
+    `ureq = "=3.6.0"` (MIT OR Apache-2.0; `default-features = false` with
+    `rustls-no-provider` + `rustls-webpki-roots`) and `rustls = "=0.23.48"`
+    (Apache-2.0 OR ISC OR MIT) using the **`ring`** provider (Apache-2.0 AND ISC) plus
+    static Mozilla roots from `webpki-roots` 1.0.12 (CDLA-Permissive-2.0, data-only
+    permissive). Licenses were checked against I4/MIT and are compatible. `ring` was
+    chosen over `aws-lc-rs` to avoid cmake/native build additions for the future Flatpak
+    build; `rustls::crypto::ring::default_provider()` is deprecated in rustls 0.23.48
+    (no post-quantum support) and is locally allowed with that rationale until ring
+    gains PQ or the toolchain choice changes. This also means `core` now has a
+    build-script/C-toolchain dependency (`ring` via `cc`), so the host remains the
+    canonical build/test environment and Flatpak builds need the SDK toolchain.
+- Rationale: keeps `unsafe_code = "deny"` easy to maintain, no proc-macro machinery for
+  our own parsers, and the parsers are narrow (read-only, bounded, single-entry ZIP
+  extraction into memory). The HTTPS stack is isolated to `core/src/reshade/download.rs`
+  and required by D8 (D9: logic belongs in `core`, not duplicated per frontend).
 - Consequences: adding any dependency requires checking license compatibility (I4) and
   updating this decision; the hand-written parsers must reject malformed/unsupported
-  input loudly (already tested). No network/TLS crate in `core` — acquisition stays in
-  frontends (D8).
+  input loudly (already tested). Network/TLS code lives only in `core` for the pinned
+  ReShade download; frontends stay network-free (D8/D9).
 
 ## D7 — ReShade install strategy, state & conflict rules — **decided** (2026-12-24)
 
 - Context: R2 (see `03-domain-notes.md`) established AMS2 is Direct3D 11, ReShade setup
   executables are self-extracting ZIPs that can be extracted without Wine, and modern
   Wine/Proton prefers an app-local native DLL without registry edits.
-- Decision — **file-only install into the game directory; no Wine, no registry edits,
-  no network in `core`**:
+- Decision — **file-only install into the game directory; no Wine, no registry edits**;
+  payload acquisition follows D8 (local `--payload` or pinned verified download when
+  omitted):
   - Payload: accept a ReShade setup `.exe` (extract `ReShade64.dll` for x86-64 /
     `ReShade32.dll` for x86; ARM64 rejected — ReShade ships no ARM64 DLL) or a
     standalone DLL. Validate PE header is a DLL and architecture matches the game
@@ -146,20 +162,50 @@ recorded here.
   Vulkan-layer path is ever needed (would require prefix registry work and a new
   decision).
 
-## D8 — ReShade payload acquisition & d3dcompiler distribution — **deferred / open** (2026-12-24)
+## D8 — ReShade payload acquisition & d3dcompiler distribution — **decided: pinned auto-download when no payload; d3dcompiler stays local-only** (2026-12-25; supersedes deferred status of 2026-12-24)
 
 - Question: how do the ReShade setup executable (and optional `d3dcompiler_47.dll`)
-  reach the user? Options: user selects a locally downloaded file; frontend offers an
-  explicit user-visible download from `https://reshade.me/downloads/...` with version
-  pinning; or bundle a payload. Also: whether to fetch Microsoft's
-  `d3dcompiler_47.dll` (LeShade mirrors it in its GitHub repo) — its redistribution
-  license is not verified, so no bundling/copying until checked.
-- Constraints: P5 (downloads only as a user-visible action; document URL and license of
-  fetched content — ReShade is BSD-3-Clause-style, attribution preserved; I4
-  compatibility), core stays network-free (it accepts local paths only, per D6/D7).
-- Current behavior: **deferred** — `core` only reads payloads from local paths passed
-  by the caller. No downloader, HTTP client, or bundled third-party binaries until the
-  owner decides.
+  reach the user? Options considered: user selects a locally downloaded file; explicit
+  user-visible download from `https://reshade.me/downloads/...` with version pinning;
+  bundle a payload. Also: whether to fetch Microsoft's `d3dcompiler_47.dll` (LeShade
+  mirrors it in its GitHub repo) — its redistribution license is not verified.
+- History: deferred 2026-12-24 (local paths only, `core` network-free); owner decided
+  2026-12-25 that omitting `--payload` automatically downloads ReShade, while an
+  explicit `--payload` skips downloading.
+- Decision (2026-12-25):
+  - `ams2-tools reshade install` **without `--payload`** downloads the pinned release
+    **ReShade 6.9.1** from
+    `https://reshade.me/downloads/ReShade_Setup_6.9.1.exe` over HTTPS into memory,
+    verifies the setup exe against SHA-256
+    `383354d97bab8378bcc132e2e214010f7220f45021903108754bc4dac01b8eca`, extracts
+    `ReShade64.dll` (validated as PE DLL matching the game's arch), and installs via the
+    existing transactional path. No disk cache/temp artifact: failures leave the game
+    directory and state untouched; the download is bounded (64 MiB cap, connect/read/
+    total timeouts, HTTPS-only with limited redirects).
+  - **Explicit `--payload <PATH>` never touches the network** — including invalid paths
+    (never falls back to download). `locate`, `reshade status`, and `reshade uninstall`
+    stay offline.
+  - **`d3dcompiler_47.dll` is still never downloaded or bundled**: only the optional
+    local `--hlsl-compiler <PATH>` remains. Whether the Wine/Proton builtin suffices is
+    still on R2's verification list; Microsoft redistribution licensing is unverified.
+  - **P5:** no-payload install is the user-visible action; CLI prints version, URL,
+    license (ReShade BSD-3-Clause-style, Copyright 2014 Patrick Mours, attribution
+    preserved), and checksum notice before downloading; docs record the source. State
+    records `payload_source = URL#ReShade64.dll`. No background/update-check traffic.
+  - **Architecture/dependencies:** download logic lives in `core` (`reshade/download.rs`,
+    `Session::install_reshade_downloaded`) with an injectable transport for offline unit
+    tests; dependency/license change is recorded in D6 (amended 2026-12-25). Frontends
+    stay thin wrappers (D9). Flatpak manifest must declare `--share=network` (D4).
+  - Version bumps require updating the pinned version/URL/SHA-256 in code and in
+    `03-domain-notes.md`/help/README; no version picker, mirror fallback, caching, or
+    update check in this decision.
+- Rationale: makes the common install path one command while preserving P5 and
+  supply-chain safety through an exact version + checksum pin; keeps CLI and future GUI
+  behavior identical and testable without network; leaves the unverified Microsoft DLL
+  and Authenticode validation out of scope.
+- Revisit trigger: in-game verification selects a different recommended ReShade version
+  (bump pin), or owner wants cached downloads/version picker/update checks, or
+  `d3dcompiler_47.dll` redistribution licensing is verified.
 
 ## D9 — Frontend layering: core session facade, independent CLI/GUI wrappers — **decided** (2026-12-25)
 
@@ -184,7 +230,7 @@ recorded here.
     `ams2-tools-cli`, binary `ams2-tools`) with a hand-written argument parser and
     no third-party dependencies beyond `core` (consistent with D6). Commands:
     `locate`, `reshade status`, `reshade uninstall`,
-    `reshade install --payload <PATH> [--hlsl-compiler <PATH>]`, plus
+    `reshade install [--payload <PATH>] [--hlsl-compiler <PATH>]`, plus
     `--help`/`--version`. Core/runtime errors exit 1; usage errors exit 2.
     Presentation formatting stays in `cli/src/render.rs`.
   - **Reversibility rule.** Every mutating feature must ship with its inverse and
@@ -195,7 +241,8 @@ recorded here.
 - Rationale: keeps P1–P6 safety logic in one tested place, prevents CLI/GUI
   behavior drift, adds no supply-chain dependencies, and gives both frontends the
   same deterministic API for fake-fixture and live verification.
-- Consequences: any new user-facing operation (e.g. mod install, payload download
-  after D8) must first land in `core` with its inverse and tests, then be wired into
-  CLI and/or GUI; `05-reshade-parity.md` tracks features deliberately not yet
-  covered relative to LeShade.
+- Consequences: any new user-facing operation (e.g. mod install; payload download
+  landed 2026-12-25 as `Session::install_reshade_downloaded` per D8) must first land in
+  `core` with its inverse and tests, then be wired into CLI and/or GUI;
+  `05-reshade-parity.md` tracks features deliberately not yet covered relative to
+  LeShade.

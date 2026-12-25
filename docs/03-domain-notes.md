@@ -137,7 +137,8 @@ Working knowledge about the domain. Every fact is tagged per invariant I3:
 - **`d3dcompiler_47.dll`:** Wine/Proton provides a builtin, but whether AMS2 + ReShade
   needs the native Microsoft DLL (LeShade/STL always install one) is
   `[needs-verification]`. Core accepts an optional user-supplied file and manages it
-  with the same safety rules; it never downloads it (D8).
+  with the same safety rules; it never downloads it (D8, decided 2026-12-25: auto-download
+  covers the ReShade setup exe only, not the Microsoft DLL).
 
 ### Remaining R2 verification (needs a game launch / owner)
 
@@ -145,9 +146,11 @@ Working knowledge about the domain. Every fact is tagged per invariant I3:
   loads, renders its overlay, and finds shaders/presets from the seeded INI.
 - Confirm whether the Wine builtin `d3dcompiler_47.dll` suffices, or a native
   Microsoft DLL is required (and then settle its acquisition/licensing — D8).
-- Pick a recommended ReShade version: v6.9.1 is current and parsed correctly, but
-  community reports mention 6.4.1 working and 6.5.1 crashing; test 6.9.1 in AMS2.
-- Decide payload acquisition UX/licensing (D8) before any frontend download.
+- Pick a recommended ReShade version: v6.9.1 is current, parsed correctly, and is the
+  D8 pinned auto-download version, but community reports mention 6.4.1 working and 6.5.1
+  crashing; test 6.9.1 in AMS2. (D8 payload acquisition was decided 2026-12-25: pinned
+  v6.9.1 auto-download when `--payload` is omitted; explicit `--payload` stays offline;
+  `d3dcompiler_47.dll` remains user-supplied only.)
 
 ## Steam / Proton mechanics
 
@@ -255,7 +258,8 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   installed on the host; the scaffold's `cargo test` ran successfully on the host
   (build + link + test end-to-end). Phase 2 core passed **54/54 tests** on 2026-12-24;
   after the CLI/session work (2026-12-25), `cargo test --workspace` passed **70/70**
-  tests on the host gnu target (59 core + 11 CLI + 0 GUI), and
+  tests on the host gnu target (59 core + 11 CLI + 0 GUI); after the D8 auto-download
+  change (2026-12-25) it passes **79/79** (67 core + 12 CLI + 0 GUI), and
   `cargo clippy --workspace --all-targets -- -D warnings` was clean. Still
   unconfirmed on the host: GTK4/libadwaita dev headers (needed when `gui/` gains real GTK
   code — dnf-based hosts: `gtk4-devel libadwaita-devel`, or build inside
@@ -281,6 +285,19 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   those paths afterward, default state file remained absent, and removed the temporary
   verification directory. This verifies file/state reversibility only — **not** an
   in-game Proton launch (still on R2's verification list).
+- **Auto-download live verification (2026-12-25)** `[verified on host]`: built
+  `target/debug/ams2-tools`, ran `reshade install` **without `--payload`** against the
+  real host AMS2 install with an isolated temporary `XDG_STATE_HOME`. The CLI printed
+  the download notice (ReShade 6.9.1 URL, BSD-3-Clause-style license, pinned SHA-256),
+  fetched `ReShade_Setup_6.9.1.exe` over HTTPS and verified its SHA-256; `status` showed
+  `payload_source: https://reshade.me/downloads/ReShade_Setup_6.9.1.exe#ReShade64.dll`,
+  managed `dxgi.dll` (SHA-256 `6a8c5eef0e68edc7cbc97d5bb215a765345bf02d945d2fd16d7807f77cc4a5a5`)
+  and `ReShade.ini` intact, plus the three shader dirs; `uninstall` removed them all and
+  a follow-up `status` showed installed/no unmanaged paths; the game dir was clean and
+  the temp verification directory removed. The default
+  `~/.local/state/ams2-tools/state.json` remained absent. (Still not tested: launching
+  AMS2 under Proton with ReShade; explicit `--payload` no-network behavior is covered
+  structurally + by unit tests, not by packet capture.)
 
 ### The agent's sandbox (OpenCode runs as a Flatpak app)
 
@@ -342,7 +359,10 @@ AMS2CM's source was surveyed on 2026-12-24 (specifics in the AMS2CM source map a
   (Wine loader + Proton-CachyOS evidence above); setup-exe parsing works without Wine;
   LeShade/D8 findings recorded. Remaining verification needs a real game launch:
   ReShade actually loads, whether Wine builtin `d3dcompiler_47.dll` suffices, which
-  ReShade version to recommend; payload acquisition/licensing deferred (D8).
+  ReShade version to recommend (v6.9.1 is pinned for D8 auto-download but not yet
+  launched in-game). D8 payload acquisition decided 2026-12-25 (pinned auto-download;
+  d3dcompiler still deferred); remaining open D8 piece is only the optional Microsoft
+  `d3dcompiler_47.dll` redistribution/licensing question.
 - **R3 — Prefix landscape:** how to robustly locate the AMS2 prefix across Steam
   (stock/GE), Lutris, Heroic; per-distro differences.
 - **R4 — Packaging survey:** AppImage vs. Flatpak vs. distro repos for our target users

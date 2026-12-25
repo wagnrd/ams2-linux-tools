@@ -26,7 +26,7 @@ pub enum Command {
     Locate,
     ReshadeStatus,
     ReshadeInstall {
-        payload: PathBuf,
+        payload: Option<PathBuf>,
         hlsl_compiler: Option<PathBuf>,
     },
     ReshadeUninstall,
@@ -194,11 +194,6 @@ fn parse_install(args: Vec<OsString>) -> Result<Command, ParseError> {
         }
     }
 
-    let payload = payload.ok_or_else(|| {
-        ParseError::new(
-            "missing required option `--payload <PATH>` (run `ams2-tools reshade install --help`)",
-        )
-    })?;
     Ok(Command::ReshadeInstall {
         payload,
         hlsl_compiler,
@@ -221,8 +216,8 @@ USAGE:
 COMMANDS:
     locate                                           Show located AMS2 installation and state path
     reshade status                                   Show ReShade status and managed-file health
-    reshade install --payload <PATH> [--hlsl-compiler <PATH>]
-                                                     Install or update ReShade from local files
+    reshade install [--payload <PATH>] [--hlsl-compiler <PATH>]
+                                                     Install or update ReShade (downloads pinned release if no payload)
     reshade uninstall                                Remove ReShade files managed by ams2-tools
     --help, -h                                       Show this help
     --version, -V                                    Show version
@@ -243,7 +238,7 @@ const HELP_RESHADE: &str = r#"USAGE:
 
 SUBCOMMANDS:
     status      Show installation status, managed-file health and target-occupancy details
-    install     Install or update ReShade from a local setup executable or DLL
+    install     Install or update ReShade from a local payload or the pinned download
     uninstall   Remove ReShade files and empty directories managed by ams2-tools
 "#;
 
@@ -256,16 +251,21 @@ directory state, and unmanaged paths occupying target locations.
 "#;
 
 const HELP_RESHADE_INSTALL: &str = r#"USAGE:
-    ams2-tools reshade install --payload <PATH> [--hlsl-compiler <PATH>]
+    ams2-tools reshade install [--payload <PATH>] [--hlsl-compiler <PATH>]
 
 OPTIONS:
-    --payload <PATH>        ReShade setup executable or standalone ReShade DLL
-    --hlsl-compiler <PATH>  Optional user-supplied d3dcompiler_47.dll
+    --payload <PATH>        ReShade setup executable or standalone ReShade DLL;
+                            if omitted, ReShade 6.9.1 is downloaded from
+                            https://reshade.me/downloads/ReShade_Setup_6.9.1.exe
+                            and verified by SHA-256 (no download when supplied)
+    --hlsl-compiler <PATH>  Optional user-supplied d3dcompiler_47.dll (never downloaded)
     --help, -h              Show this help
 
-Payloads are local files only (no network access). Existing unmanaged files at
-target paths are reported as conflicts and never overwritten. Re-running with
-the same payload is an idempotent no-op.
+Without --payload, the pinned ReShade setup (BSD-3-Clause-style license) is
+downloaded into memory and used only if its SHA-256 matches. Supplying
+--payload skips all network access. Existing unmanaged files at target paths
+are reported as conflicts and never overwritten. Re-running with the same
+payload is an idempotent no-op.
 "#;
 
 const HELP_RESHADE_UNINSTALL: &str = r#"USAGE:
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(
             parse_str(&["reshade", "install", "--payload", "ReShade_Setup.exe"]),
             Ok(Command::ReshadeInstall {
-                payload: PathBuf::from("ReShade_Setup.exe"),
+                payload: Some(PathBuf::from("ReShade_Setup.exe")),
                 hlsl_compiler: None,
             })
         );
@@ -339,7 +339,26 @@ mod tests {
                 "--payload=R64.dll",
             ]),
             Ok(Command::ReshadeInstall {
-                payload: PathBuf::from("R64.dll"),
+                payload: Some(PathBuf::from("R64.dll")),
+                hlsl_compiler: Some(PathBuf::from("d3dcompiler_47.dll")),
+            })
+        );
+        assert_eq!(
+            parse_str(&["reshade", "install"]),
+            Ok(Command::ReshadeInstall {
+                payload: None,
+                hlsl_compiler: None,
+            })
+        );
+        assert_eq!(
+            parse_str(&[
+                "reshade",
+                "install",
+                "--hlsl-compiler",
+                "d3dcompiler_47.dll"
+            ]),
+            Ok(Command::ReshadeInstall {
+                payload: None,
                 hlsl_compiler: Some(PathBuf::from("d3dcompiler_47.dll")),
             })
         );
@@ -382,10 +401,6 @@ mod tests {
             (vec!["reshade"], "missing reshade subcommand"),
             (vec!["reshade", "bogus"], "unknown reshade subcommand"),
             (vec!["reshade", "status", "extra"], "unexpected argument"),
-            (
-                vec!["reshade", "install"],
-                "missing required option `--payload",
-            ),
             (vec!["reshade", "install", "--payload"], "requires a path"),
             (
                 vec!["reshade", "install", "--payload", "a", "--payload", "b"],

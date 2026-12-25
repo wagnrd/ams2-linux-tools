@@ -66,16 +66,17 @@ work, what its mod formats are, and how ReShade attaches to it.
   `03-domain-notes.md` (research backlog R1–R4). R1 done (ModFile system, packed
   content); R2 research done (DX11, file-only `dxgi.dll`, no Wine/registry needed,
   setup-exe extraction verified) with in-game verification items listed in
-  `03-domain-notes.md`; R3/R4 still open. D1–D8 recorded on 2026-12-24.
+  `03-domain-notes.md`; R3/R4 still open. D1–D8 recorded 2026-12-24 (D8 payload
+  acquisition decided 2026-12-25).
 - **Phase 2 — first tool: ReShade installer, core-first** (D2, decided 2026-12-24):
-  **core + CLI landed 2026-12-25** — `core` implements discovery, payload extraction,
-  state, transactional install/uninstall, status inspection, `Session` facade + 59
-  unit tests; `cli/` provides the headless `ams2-tools` wrapper (11 unit tests, D9).
-  `gui/` remains a placeholder; the installer will eventually live inside the mod
-  manager (one GUI app hosting both features, planned interface in
-  `01-project-structure.md`). Remaining: real in-game verification under Proton;
-  payload acquisition decision (D8); LeShade parity gaps tracked in
-  `05-reshade-parity.md`.
+  **core + CLI landed, including pinned ReShade auto-download, 2026-12-25** — `core`
+  implements discovery, pinned download + payload extraction, state, transactional
+  install/uninstall, status inspection, `Session` facade + 67 unit tests; `cli/`
+  provides the headless `ams2-tools` wrapper (12 unit tests, D9). `gui/` remains a
+  placeholder; the installer will eventually live inside the mod manager (one GUI app
+  hosting both features, planned interface in `01-project-structure.md`). Remaining:
+  real in-game verification under Proton; optional `d3dcompiler_47.dll` acquisition
+  (D8 piece still open); LeShade parity gaps tracked in `05-reshade-parity.md`.
 - **Phase 3 — mod manager + the unified GUI** (reuses core safety machinery and
   `core::Session`; GUI calls the same core API as CLI).
 - **Phase 4 — distribution & packaging (G4).**

@@ -4,16 +4,17 @@ Tools for **Automobilista 2 on Linux** — planned: a ReShade installer and a mo
 in the spirit of [AMS2CM](https://github.com/OpenSimTools/AMS2CM) and
 [LeShade](https://github.com/Ishidawg/LeShade).
 
-**Status: Phase 2 core + CLI landed (2026-12-25).** `core` implements the ReShade
-installer end to end — Steam/AMS2 discovery, ReShade setup-exe payload extraction (no
-Wine), versioned state, transactional install/uninstall, status inspection, and the
-`Session` facade (59 unit tests). `cli/` provides the headless `ams2-tools` binary over
-`core` (11 unit tests). `gui/` is still a placeholder; the mod manager and GUI follow in
-Phase 3. The technology stack is decided (Rust + GTK4/libadwaita via gtk4-rs,
-Flatpak-first — decisions D1–D9 in `docs/04-open-decisions.md`); research tasks R1/R2
-are largely answered, with real in-game ReShade verification still pending — see
-`docs/03-domain-notes.md`. Remaining ReShade gaps vs. LeShade are tracked in
-`docs/05-reshade-parity.md`.
+**Status: Phase 2 core + CLI landed, including pinned ReShade auto-download
+(2026-12-25).** `core` implements the ReShade installer end to end — Steam/AMS2
+discovery, pinned checksum-verified ReShade 6.9.1 download when no local payload is
+given, ReShade setup-exe payload extraction (no Wine), versioned state, transactional
+install/uninstall, status inspection, and the `Session` facade (67 unit tests). `cli/`
+provides the headless `ams2-tools` binary over `core` (12 unit tests). `gui/` is still a
+placeholder; the mod manager and GUI follow in Phase 3. The technology stack is decided
+(Rust + GTK4/libadwaita via gtk4-rs, Flatpak-first — decisions D1–D9 in
+`docs/04-open-decisions.md`); research tasks R1/R2 are largely answered, with real
+in-game ReShade verification still pending — see `docs/03-domain-notes.md`. Remaining
+ReShade gaps vs. LeShade are tracked in `docs/05-reshade-parity.md`.
 
 ## Start here
 
@@ -23,15 +24,22 @@ are largely answered, with real in-game ReShade verification still pending — s
 
 ## CLI
 
-The CLI is a thin headless wrapper over `core` (no network, local payload files only):
+The CLI is a thin headless wrapper over `core`; all network/validation/install logic
+lives in `core`:
 
 ```sh
 # From the workspace (binary name is `ams2-tools`)
 cargo run -p ams2-tools-cli -- locate
 cargo run -p ams2-tools-cli -- reshade status
+
+# No --payload: downloads pinned ReShade 6.9.1 over HTTPS, verifies SHA-256, installs
+cargo run -p ams2-tools-cli -- reshade install [--hlsl-compiler /path/to/d3dcompiler_47.dll]
+
+# Explicit --payload: local setup .exe or DLL; never touches the network
 cargo run -p ams2-tools-cli -- reshade install \
     --payload /path/to/ReShade_Setup_6.9.1.exe \
     [--hlsl-compiler /path/to/d3dcompiler_47.dll]
+
 cargo run -p ams2-tools-cli -- reshade uninstall
 ```
 
@@ -41,7 +49,13 @@ cargo run -p ams2-tools-cli -- reshade uninstall
   (`intact`/`modified`/`missing`/`not_regular_file`), shader dirs, unmanaged target
   paths.
 - `reshade install`: validates and installs/updates ReShade; re-running with the same
-  payload is an idempotent no-op; conflicts fail before any write.
+  payload is an idempotent no-op; conflicts fail before any write. Without `--payload`
+  it downloads pinned ReShade 6.9.1 from
+  `https://reshade.me/downloads/ReShade_Setup_6.9.1.exe` (BSD-3-Clause-style license),
+  verifies the setup SHA-256, and records `payload_source` as that URL + `#ReShade64.dll`;
+  the CLI prints URL/version/license/checksum to stderr before downloading. With
+  `--payload`, downloading is skipped entirely. `--hlsl-compiler` is always a local
+  user-supplied file (never downloaded).
 - `reshade uninstall`: inverse of install; removes only intact managed files and empty
   managed dirs, preserves modified/user files, and is an idempotent no-op when not
   installed.

@@ -52,7 +52,13 @@ fn execute(command: Command) -> Result<(), Error> {
             hlsl_compiler,
         } => {
             let mut session = Session::discover()?;
-            let outcome = session.install_reshade(&payload, hlsl_compiler.as_deref())?;
+            let outcome = match payload {
+                Some(payload) => session.install_reshade(&payload, hlsl_compiler.as_deref())?,
+                None => {
+                    eprint!("{}", render::download_notice());
+                    session.install_reshade_downloaded(hlsl_compiler.as_deref())?
+                }
+            };
             print!("{}", render::install(&session.game().game_root, &outcome));
         }
         Command::ReshadeUninstall => {

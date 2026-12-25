@@ -10,16 +10,17 @@ alive: you must follow the Documentation Discipline below.**
 Studios sim racer) **on Linux**. Planned capabilities include a ReShade installer and a
 mod manager, in the spirit of [AMS2CM][ams2cm] and [LeShade][leshade].
 
-**Current phase: Phase 2 core + CLI landed (2026-12-25).** `core` implements the
-ReShade installer (Steam/AMS2 discovery, payload extraction, state, transactional
-install/uninstall, `Session` facade and read-only status; 59 unit tests). `cli/` is the
-headless `ams2-tools` wrapper over `core` (11 unit tests); `gui/` is still a placeholder.
-The technology stack and install strategy are decided — Rust + GTK4/libadwaita via
-gtk4-rs, cargo workspace, Flatpak-first, minimal pure-Rust core deps, file-only ReShade
-install, independent thin CLI/GUI wrappers over `core::Session` (see
-`docs/04-open-decisions.md` D1, D3–D7, D9). The project's foundation — goals,
-conventions, invariants, and the documentation discipline every future change must
-extend — lives in `docs/`.
+**Current phase: Phase 2 core + CLI landed, including pinned ReShade auto-download
+(2026-12-25).** `core` implements the ReShade installer (Steam/AMS2 discovery, pinned
+checksum-verified ReShade 6.9.1 download when no payload is given, payload extraction,
+state, transactional install/uninstall, `Session` facade and read-only status; 67 unit
+tests). `cli/` is the headless `ams2-tools` wrapper over `core` (12 unit tests); `gui/`
+is still a placeholder. The technology stack and install strategy are decided — Rust +
+GTK4/libadwaita via gtk4-rs, cargo workspace, Flatpak-first, minimal core deps (plus
+the pinned HTTPS client for D8), file-only ReShade install, independent thin CLI/GUI
+wrappers over `core::Session` (see `docs/04-open-decisions.md` D1, D3–D9). The
+project's foundation — goals, conventions, invariants, and the documentation
+discipline every future change must extend — lives in `docs/`.
 
 **Execution rule (owner, 2026-12-24):** do not execute build/test/tool commands in the
 agent sandbox unless absolutely necessary; run them on the host via `flatpak-spawn --host`

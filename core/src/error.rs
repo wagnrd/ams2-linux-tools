@@ -31,6 +31,8 @@ pub enum Error {
     Archive(String),
     /// ReShade payload problem (unsupported architecture, not a DLL, wrong arch).
     Payload(String),
+    /// Download/verification problem for the pinned ReShade setup executable.
+    Download(String),
     /// Persistent state file problem (corrupt, unsupported version, non-UTF-8 path).
     State(String),
     /// A target path exists but is not a regular file where one is required.
@@ -69,6 +71,7 @@ impl fmt::Display for Error {
             }
             Error::Archive(msg) => write!(f, "archive error: {msg}"),
             Error::Payload(msg) => write!(f, "payload error: {msg}"),
+            Error::Download(msg) => write!(f, "download error: {msg}"),
             Error::State(msg) => write!(f, "state error: {msg}"),
             Error::Conflict { path, reason } => {
                 write!(f, "conflict at {}: {reason}", path.display())

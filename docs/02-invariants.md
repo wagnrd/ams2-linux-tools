@@ -45,12 +45,16 @@ and future). Violating an invariant is a bug, even if tests pass.
 Where P1–P6 are enforced today (2026-12-25): `core/src/game.rs` + `steam.rs` (P3 runtime
 path derivation), `core/src/state.rs` (P1/P2/P4 audit state, safe paths, atomic save),
 `core/src/reshade/install.rs` (P1/P2/P4/P6 plan-then-apply, inverse uninstall, conflict
-rules, rollback), `core/src/reshade/payload.rs` (payload validation; core performs no
-downloads — P5, D8), `core/src/reshade/status.rs` (read-only health/unmanaged-target
-reporting), `core/src/session.rs` (the only frontend-facing facade, D9). CLI/GUI are
-independent thin wrappers; `cli/src/*` contains argument parsing and presentation only
-and no mutation logic (D9). Details in `01-project-structure.md` ("Core module map") and
-D7/D9.
+rules, rollback), `core/src/reshade/download.rs` (pinned ReShade 6.9.1 HTTPS download
+with SHA-256 verification; the only network path — P5, D8, oddity 12),
+`core/src/reshade/payload.rs` (payload validation from paths or in-memory downloaded
+bytes; explicit local payloads never reach the download module),
+`core/src/reshade/status.rs` (read-only health/unmanaged-target reporting),
+`core/src/session.rs` (the only frontend-facing facade: `install_reshade` for explicit
+local payloads and `install_reshade_downloaded` for the D8 download path, D9). CLI/GUI
+are independent thin wrappers; `cli/src/*` contains argument parsing and presentation
+only and no mutation logic (D9). Details in `01-project-structure.md` ("Core module
+map") and D7/D8/D9.
 
 ## Known traps / oddities (discovered so far)
 
@@ -89,9 +93,10 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
      possible.
    - *Shipped product:* ams2-tools code must **never depend on any host escape**. The
      sandbox permissions the product's manifest declares (expect at minimum
-     `filesystem=home` for game/prefix access) are user-facing product surface: minimal,
-     documented, and treated with the same care as any requirement (network per P5). The
-     sandbox will confine the shipped tool exactly as it confines the agent.
+     `filesystem=home` for game/prefix access; `--share=network` is required for D8
+     auto-download and must be documented as such) are user-facing product surface:
+     minimal, documented, and treated with the same care as any requirement (network per
+     P5). The sandbox will confine the shipped tool exactly as it confines the agent.
 6. **Modified or unmanaged files are left alone, never overwritten** `[verified in code +
    tests 2026-12-24]`. ReShade install (`reshade/install.rs`):
    - Existing `dxgi.dll` / `d3dcompiler_47.dll` not recorded in state → `Error::Conflict`
@@ -151,3 +156,16 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
     they belong in `core` and must be tested there (P1–P6, D9). `status()` is strictly
     read-only and finds records with the same candidate-key logic as uninstall
     (`candidate_game_root_keys`), so canonical and non-canonical caller paths agree.
+12. **Auto-download is pinned, verified, and only on explicit no-payload install**
+    `[verified in code/tests + live 2026-12-25]`. `reshade install` without `--payload`
+    downloads exactly ReShade 6.9.1 from the pinned HTTPS URL in
+    `core/src/reshade/download.rs` into memory, accepting only HTTP 200, HTTPS
+    (including redirects), bounded timeouts/redirects, a 64 MiB cap, and bytes whose
+    SHA-256 matches the pinned setup hash; any failure returns `Error::Download` before
+    payload parsing, game-dir mutation, or state save. An explicit `--payload` (even an
+    invalid path) never calls the download module, and `locate`/`status`/`uninstall`
+    make no network calls. The CLI prints URL/version/license/SHA-256 notice to stderr
+    before downloading (P5); state records `payload_source = URL#ReShade64.dll`. No disk
+    cache is written. Live-verified 2026-12-25 against upstream with isolated
+    `XDG_STATE_HOME` (downloaded `ReShade64.dll` SHA-256 matched, install → status →
+    uninstall left game dir clean).

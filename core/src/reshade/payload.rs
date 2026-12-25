@@ -76,6 +76,26 @@ impl DllPayload {
     /// The correct architecture variant is picked from `expected_arch`:
     /// `ReShade64.dll` for x86-64 (AMS2's case), `ReShade32.dll` for x86.
     pub fn from_reshade_package(path: &Path, expected_arch: Arch) -> Result<Self> {
+        let bytes = read_limited(path, MAX_PACKAGE_BYTES)?;
+        Self::from_reshade_package_bytes(bytes, expected_arch, path.display().to_string())
+    }
+
+    /// Load ReShade from setup-executable (or standalone DLL) bytes.
+    ///
+    /// `source` is the human-readable origin recorded in state; for a setup
+    /// executable the extracted entry name is appended as `#ReShade64.dll`.
+    pub fn from_reshade_package_bytes(
+        bytes: Vec<u8>,
+        expected_arch: Arch,
+        source: impl Into<String>,
+    ) -> Result<Self> {
+        let source = source.into();
+        if bytes.len() as u64 > MAX_PACKAGE_BYTES {
+            return Err(Error::Payload(format!(
+                "{source} is {} bytes, above the {MAX_PACKAGE_BYTES} byte limit",
+                bytes.len()
+            )));
+        }
         let entry_name = match expected_arch {
             Arch::X86_64 => "ReShade64.dll",
             Arch::X86 => "ReShade32.dll",
@@ -85,8 +105,6 @@ impl DllPayload {
                 ));
             }
         };
-        let bytes = read_limited(path, MAX_PACKAGE_BYTES)?;
-        let source = path.display().to_string();
 
         if bytes.starts_with(b"MZ") {
             let info =
@@ -170,6 +188,27 @@ mod tests {
         assert_eq!(payload32.arch, Arch::X86);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn extracts_from_bytes_with_source_label() {
+        let dll64 = fake_dll(0x8664);
+        let zip = build_zip(&[("ReShade64.dll", &dll64[..])], true);
+        let mut setup = Vec::new();
+        setup.extend_from_slice(&fake_pe(0x014c));
+        setup.extend_from_slice(&zip);
+
+        let payload = DllPayload::from_reshade_package_bytes(
+            setup,
+            Arch::X86_64,
+            "https://example.invalid/ReShade_Setup_6.9.1.exe",
+        )
+        .unwrap();
+        assert_eq!(payload.bytes, dll64);
+        assert_eq!(
+            payload.source,
+            "https://example.invalid/ReShade_Setup_6.9.1.exe#ReShade64.dll"
+        );
     }
 
     #[test]

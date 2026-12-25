@@ -7,7 +7,10 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use ams2_tools_core::Ams2Install;
-use ams2_tools_core::reshade::{InstallOutcome, ReShadeStatus, UninstallOutcome};
+use ams2_tools_core::reshade::{
+    InstallOutcome, RESHADE_LICENSE, RESHADE_SETUP_SHA256, RESHADE_SETUP_URL, RESHADE_VERSION,
+    ReShadeStatus, UninstallOutcome,
+};
 
 fn push_list(out: &mut String, heading: &str, items: Vec<String>) {
     if items.is_empty() {
@@ -104,6 +107,14 @@ pub fn status(game_root: &Path, state_path: &Path, status: &ReShadeStatus) -> St
             .collect(),
     );
     out
+}
+
+/// Notice printed to stderr before an auto-download starts (P5: user-visible).
+#[must_use]
+pub fn download_notice() -> String {
+    format!(
+        "Downloading ReShade {RESHADE_VERSION} from {RESHADE_SETUP_URL}\n  license: {RESHADE_LICENSE}\n  verification: SHA-256 {RESHADE_SETUP_SHA256}\n"
+    )
 }
 
 /// Format the `reshade install` command output.
@@ -268,6 +279,14 @@ mod tests {
         assert!(text.contains("managed_files: none\n"));
         assert!(text.contains("shader_directories: none\n"));
         assert!(text.contains("unmanaged_paths: none\n"));
+    }
+
+    #[test]
+    fn formats_download_notice_with_source_license_and_checksum() {
+        let text = download_notice();
+        assert!(text.contains("Downloading ReShade 6.9.1 from https://reshade.me/"));
+        assert!(text.contains("BSD-3-Clause-style"));
+        assert!(text.contains(RESHADE_SETUP_SHA256));
     }
 
     #[test]
