@@ -139,6 +139,16 @@ provides GTK4/libadwaita dev libraries — then pin exact versions per D1.
   core `Session` tests cover the full install → status → idempotent reinstall →
   uninstall → idempotent uninstall cycle on fake fixtures, plus the downloaded-payload
   path (URL source, invalid download leaves game/state untouched).
+- **CLI coverage policy (D10):** the GUI is the complete frontend (all user-facing
+  functionality); the CLI covers the basic headless operations per feature area
+  (locate/status/check, install/uninstall and other simple, scriptable operations with a
+  clear inverse per P6). Fine editing and multi-step interactive workflows (e.g. INI
+  manipulation, preset/shader fine-tuning, conflict-resolution wizards) are **GUI-only
+  by design** — still implemented/tested in `core`, just without a CLI command. Any
+  functionality too complex or awkward for a good CLI must be explicitly recorded here
+  (with the reason) and flagged to the owner for a decision, never silently omitted.
+  Currently GUI-only by this policy: none listed yet (GUI itself is Phase 3; the
+  ReShade fine-editing features land there and will be tracked here when implemented).
 
 ### Dependency policy (D6)
 
@@ -152,11 +162,14 @@ script/C toolchain requirement, so host remains the canonical build environment 
 Flatpak needs the SDK toolchain. Everything else (SHA-256, JSON, VDF, PE, ZIP reader)
 is hand-written and tested in-crate. See D6 (amended 2026-12-25).
 
-## Planned GUI layer (Phase 3 — not implemented yet, D9)
+## Planned GUI layer (Phase 3 — not implemented yet, D9/D10)
 
 `gui/` remains a placeholder until the build host provides GTK4/libadwaita dev
-libraries and Phase 3 frontend work starts. Its interface is planned around the same
-`core::Session` API as the CLI, with **no duplicated domain logic**:
+libraries and Phase 3 frontend work starts. Per D10 the GUI is the complete frontend:
+**every user-facing functionality must be available in the GUI** (CLI covers the basic
+headless operations; fine editing and multi-step processes are GUI-only). Its interface
+is planned around the same `core::Session` API as the CLI, with **no duplicated domain
+logic**:
 
 - Startup: `Session::discover()` + `session.status()`; show the ReShade page with game
   root, executable/prefix, installed state, payload hash/source, managed-file health,
@@ -173,8 +186,10 @@ libraries and Phase 3 frontend work starts. Its interface is planned around the 
   overwrite or silently discard user files.
 - Boundary: GUI may display/select/render only — path derivation, payload validation,
   conflict resolution, hashing, state and mutations stay in `core`. Future features
-  (e.g. D8 downloads, shader management, mod manager) must land in `core` first with
-  their inverse (P6), then be wired into CLI and/or GUI.
+  (e.g. mod manager, shader/preset fine editing) must land in `core` first with their
+  inverse (P6), then be wired into the GUI (always, per D10) and into the CLI for basic
+  operations — or explicitly recorded as GUI-only/awaiting owner decision if too complex
+  for the CLI (D10).
 
 ## Crate responsibilities (D3 — binding)
 

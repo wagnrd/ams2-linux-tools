@@ -57,6 +57,7 @@ work, what its mod formats are, and how ReShade attaches to it.
 | No technology commitments until recorded as decisions | `04-open-decisions.md` D1 |
 | Technology stack: Rust + gtk4-rs/libadwaita GUI, cargo workspace (core/cli/gui), Flatpak-first | `04-open-decisions.md` D1/D3/D4 |
 | Frontend layering: `core::Session` facade, independent thin CLI/GUI wrappers, hand-written CLI parser, reversibility rule P6 | `04-open-decisions.md` D9 |
+| Frontend coverage: GUI has all functionality; CLI covers basic install/uninstall/check/etc.; fine editing and multi-step processes are GUI-only; CLI-complex features must be flagged to the owner, who decides | `04-open-decisions.md` D10 |
 | Safety invariants bind all future code | `02-invariants.md` |
 
 ## Roadmap (sketch — evolves in `04-open-decisions.md`)
@@ -78,7 +79,9 @@ work, what its mod formats are, and how ReShade attaches to it.
   real in-game verification under Proton; optional `d3dcompiler_47.dll` acquisition
   (D8 piece still open); LeShade parity gaps tracked in `05-reshade-parity.md`.
 - **Phase 3 — mod manager + the unified GUI** (reuses core safety machinery and
-  `core::Session`; GUI calls the same core API as CLI).
+  `core::Session`; GUI calls the same core API as CLI). Per D10 the GUI is the complete
+  frontend (all features), while the CLI keeps the basic headless operations and flags
+  anything too complex for it to the owner.
 - **Phase 4 — distribution & packaging (G4).**
 
 ## Reference projects

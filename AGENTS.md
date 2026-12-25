@@ -18,9 +18,12 @@ tests). `cli/` is the headless `ams2-tools` wrapper over `core` (12 unit tests);
 is still a placeholder. The technology stack and install strategy are decided — Rust +
 GTK4/libadwaita via gtk4-rs, cargo workspace, Flatpak-first, minimal core deps (plus
 the pinned HTTPS client for D8), file-only ReShade install, independent thin CLI/GUI
-wrappers over `core::Session` (see `docs/04-open-decisions.md` D1, D3–D9). The
-project's foundation — goals, conventions, invariants, and the documentation
-discipline every future change must extend — lives in `docs/`.
+wrappers over `core::Session` (see `docs/04-open-decisions.md` D1, D3–D10). Frontend
+policy (D10): the GUI has all functionality; the CLI covers the basic
+install/uninstall/check/etc. operations; fine editing and multi-step processes are
+GUI-only, and anything too complex for the CLI must be flagged to the owner rather than
+silently omitted. The project's foundation — goals, conventions, invariants, and the
+documentation discipline every future change must extend — lives in `docs/`.
 
 **Execution rule (owner, 2026-12-24):** do not execute build/test/tool commands in the
 agent sandbox unless absolutely necessary; run them on the host via `flatpak-spawn --host`

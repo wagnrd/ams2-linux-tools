@@ -156,6 +156,10 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
     they belong in `core` and must be tested there (P1–P6, D9). `status()` is strictly
     read-only and finds records with the same candidate-key logic as uninstall
     (`candidate_game_root_keys`), so canonical and non-canonical caller paths agree.
+    Frontend coverage follows D10: the GUI exposes **all** user-facing functionality,
+    the CLI exposes the basic headless operations (locate/status/check/install/uninstall)
+    and documents GUI-only features (fine editing, multi-step workflows) instead of
+    silently omitting them; anything too complex for the CLI is flagged to the owner.
 12. **Auto-download is pinned, verified, and only on explicit no-payload install**
     `[verified in code/tests + live 2026-12-25]`. `reshade install` without `--payload`
     downloads exactly ReShade 6.9.1 from the pinned HTTPS URL in

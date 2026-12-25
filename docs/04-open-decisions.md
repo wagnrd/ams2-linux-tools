@@ -246,3 +246,38 @@ recorded here.
   `core` with its inverse and tests, then be wired into CLI and/or GUI;
   `05-reshade-parity.md` tracks features deliberately not yet covered relative to
   LeShade.
+
+## D10 — Frontend coverage policy: GUI-full, CLI-basic — **decided** (2026-12-25)
+
+- Context: ams2-tools is a **GUI-centric** app, but the owner does not want to lose sight
+  of the CLI. An earlier D9 wording ("then be wired into CLI and/or GUI") left it
+  ambiguous which features need a CLI surface. The owner clarified the policy on
+  2026-12-25.
+- Decision:
+  - **Every user-facing functionality must be available in the GUI.** The GUI is the
+    complete frontend and eventually hosts all features (ReShade installer, mod manager,
+    fine editing, multi-step workflows).
+  - **The CLI provides the basic headless operations** for every feature area that
+    sensibly supports them: discovery/locate, status/check/verify, install/uninstall
+    (and any other simple command with a clear inverse per P6), plus scripting/CI-friendly
+    options. The ReShade commands are the first instance.
+  - **Fine editing and multi-step processes are GUI-only by design**: INI manipulation,
+    preset/shader fine-tuning, browsing/choosing files, conflict-resolution wizards, and
+    other interactive or stateful workflows are easier in a GUI/file editor than over the
+    CLI. They still need the `core` API and tests; they just do not need a CLI command.
+  - **CLI complexity/intent must not be silent.** If a functionality is too complex or
+    awkward to expose sensibly on the CLI, the implementer must explicitly flag it to
+    the owner (and record it in the structure/parity docs) rather than silently omitting
+    it or forcing a poor CLI interface. The owner decides whether to add CLI support,
+    defer it, or make it GUI-only. Expect this to happen often, given the GUI-centric
+    scope.
+  - Both frontends stay independent thin wrappers over `core` (D9); the policy does not
+    relax D9's rule that behavior lives in `core` and every mutating feature ships with
+    its inverse (P6).
+- Rationale: the GUI is the primary product surface and must not be artificially limited
+  by CLI ergonomics, while the CLI remains a first-class scripting, headless, recovery,
+  and testing surface for the basic operations.
+- Consequences: when a new feature lands, wire it into the GUI fully; add/update the CLI
+  for the basic operations or record the CLI gap (with reason and owner decision) in
+  `01-project-structure.md` (CLI section). "GUI-only" means an intentional, documented
+  CLI omission, not an oversight.

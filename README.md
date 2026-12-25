@@ -11,10 +11,13 @@ given, ReShade setup-exe payload extraction (no Wine), versioned state, transact
 install/uninstall, status inspection, and the `Session` facade (67 unit tests). `cli/`
 provides the headless `ams2-tools` binary over `core` (12 unit tests). `gui/` is still a
 placeholder; the mod manager and GUI follow in Phase 3. The technology stack is decided
-(Rust + GTK4/libadwaita via gtk4-rs, Flatpak-first — decisions D1–D9 in
+(Rust + GTK4/libadwaita via gtk4-rs, Flatpak-first — decisions D1–D10 in
 `docs/04-open-decisions.md`); research tasks R1/R2 are largely answered, with real
 in-game ReShade verification still pending — see `docs/03-domain-notes.md`. Remaining
-ReShade gaps vs. LeShade are tracked in `docs/05-reshade-parity.md`.
+ReShade gaps vs. LeShade are tracked in `docs/05-reshade-parity.md`. Frontend policy
+(D10): the GUI will expose all functionality; the CLI covers the basic headless
+operations (install/uninstall/status/locate), while fine editing and multi-step
+workflows are GUI-only.
 
 ## Start here
 
