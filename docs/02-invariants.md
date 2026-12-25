@@ -53,8 +53,10 @@ bytes; explicit local payloads never reach the download module),
 `core/src/session.rs` (the only frontend-facing facade: `install_reshade` for explicit
 local payloads and `install_reshade_downloaded` for the D8 download path, D9). CLI/GUI
 are independent thin wrappers; `cli/src/*` contains argument parsing and presentation
-only and no mutation logic (D9). Details in `01-project-structure.md` ("Core module
-map") and D7/D8/D9.
+only, `gui/src/app.rs` owns widgets/dialogs/background marshalling and
+`gui/src/model.rs` pure presentation formatting/normalization (D9/D11) — no mutation
+logic. Details in `01-project-structure.md` ("Core module map", "GUI") and
+D7/D8/D9/D10/D11.
 
 ## Known traps / oddities (discovered so far)
 
@@ -147,19 +149,22 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
     `TextureSearchPaths`, `PresetPath` under `[GENERAL]`; ReShade resolves them relative
     to the game directory. Core only creates the seed when no INI exists (oddity 6).
 11. **Frontends are independent thin wrappers; `core` owns every behavior** `[verified
-    2026-12-25]`. `cli/` and the future `gui/` depend directly on `core` (not on each
-    other); `core::Session` (`session.rs`) wraps discovery, state, status and
-    install/uninstall, and `core::reshade::status` computes health/occupancy in `core`.
-    CLI modules (`args.rs`, `render.rs`) only parse arguments, format structured
-    results and choose exit codes (runtime error 1, usage error 2). Never add path
-    derivation, payload validation, conflict rules or state mutation to a frontend —
-    they belong in `core` and must be tested there (P1–P6, D9). `status()` is strictly
-    read-only and finds records with the same candidate-key logic as uninstall
-    (`candidate_game_root_keys`), so canonical and non-canonical caller paths agree.
-    Frontend coverage follows D10: the GUI exposes **all** user-facing functionality,
-    the CLI exposes the basic headless operations (locate/status/check/install/uninstall)
-    and documents GUI-only features (fine editing, multi-step workflows) instead of
-    silently omitting them; anything too complex for the CLI is flagged to the owner.
+    2026-12-25]`. `cli/` and `gui/` depend directly on `core` (not on each other);
+    `core::Session` (`session.rs`) wraps discovery, state, status and install/uninstall,
+    and `core::reshade::status` computes health/occupancy in `core`. CLI modules
+    (`args.rs`, `render.rs`) only parse arguments, format structured results and choose
+    exit codes (runtime error 1, usage error 2). GUI modules (`app.rs`, `model.rs`) only
+    build widgets/dialogs, format `core` data, show the P5 notice, pick local files and
+    run `Session` calls on a blocking worker (`gio::spawn_blocking` + main-context
+    continuation) so the UI stays responsive. Never add path derivation, payload
+    validation, conflict rules or state mutation to a frontend — they belong in `core`
+    and must be tested there (P1–P6, D9/D11). `status()` is strictly read-only and finds
+    records with the same candidate-key logic as uninstall (`candidate_game_root_keys`),
+    so canonical and non-canonical caller paths agree. Frontend coverage follows D10:
+    the GUI exposes **all** user-facing functionality, the CLI exposes the basic headless
+    operations (locate/status/check/install/uninstall) and documents GUI-only features
+    (fine editing, multi-step workflows) instead of silently omitting them; anything too
+    complex for the CLI is flagged to the owner.
 12. **Auto-download is pinned, verified, and only on explicit no-payload install**
     `[verified in code/tests + live 2026-12-25]`. `reshade install` without `--payload`
     downloads exactly ReShade 6.9.1 from the pinned HTTPS URL in
@@ -168,8 +173,18 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
     SHA-256 matches the pinned setup hash; any failure returns `Error::Download` before
     payload parsing, game-dir mutation, or state save. An explicit `--payload` (even an
     invalid path) never calls the download module, and `locate`/`status`/`uninstall`
-    make no network calls. The CLI prints URL/version/license/SHA-256 notice to stderr
-    before downloading (P5); state records `payload_source = URL#ReShade64.dll`. No disk
-    cache is written. Live-verified 2026-12-25 against upstream with isolated
-    `XDG_STATE_HOME` (downloaded `ReShade64.dll` SHA-256 matched, install → status →
-    uninstall left game dir clean).
+    make no network calls. Both frontends surface the notice before a download (CLI
+    stderr, GUI confirmation dialog with `RESHADE_*` constants, D11); the GUI only calls
+    `Session::install_reshade_downloaded` after the user confirms. State records
+    `payload_source = URL#ReShade64.dll`. No disk cache is written. Live-verified
+    2026-12-25 against upstream with isolated `XDG_STATE_HOME` (CLI; downloaded
+    `ReShade64.dll` SHA-256 matched, install → status → uninstall left game dir clean).
+13. **GUI installed-version label uses the pinned version, not a per-install version**
+    `[verified in code/docs 2026-12-25]`. State schema v1 records `payload_source` and
+    `payload_sha256` but no payload version. The GUI's green header therefore shows
+    `Installed version <RESHADE_VERSION>` using `core`'s pinned 6.9.1 constant
+    (D8/D11). This is accurate for the automatic pinned download; a locally supplied
+    ReShade payload of a different version would still display 6.9.1 until state/core
+    records payload version. Status/details dialogs show the recorded source/hash for
+    truth. Revisit with real version tracking in core/state (tracked in
+    `05-reshade-parity.md`).

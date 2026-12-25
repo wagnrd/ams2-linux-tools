@@ -1,6 +1,6 @@
 //! Frontend-facing session facade over discovery, state and ReShade operations.
 //!
-//! Both `cli` and the future `gui` are thin wrappers over this API — neither
+//! Both `cli` and `gui` are thin wrappers over this API — neither
 //! may duplicate path derivation, payload validation, conflict handling, or
 //! state management (decision D9). `Session` keeps all domain logic in `core`
 //! so the headless and graphical frontends expose identical behavior.

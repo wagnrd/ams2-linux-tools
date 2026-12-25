@@ -1,21 +1,24 @@
 # ams2-tools
 
-Tools for **Automobilista 2 on Linux** — planned: a ReShade installer and a mod manager,
-in the spirit of [AMS2CM](https://github.com/OpenSimTools/AMS2CM) and
+Tools for **Automobilista 2 on Linux**: a ReShade installer plus a mod-manager-style
+GUI, in the spirit of [AMS2CM](https://github.com/OpenSimTools/AMS2CM) and
 [LeShade](https://github.com/Ishidawg/LeShade).
 
-**Status: Phase 2 core + CLI landed, including pinned ReShade auto-download
-(2026-12-25).** `core` implements the ReShade installer end to end — Steam/AMS2
-discovery, pinned checksum-verified ReShade 6.9.1 download when no local payload is
-given, ReShade setup-exe payload extraction (no Wine), versioned state, transactional
-install/uninstall, status inspection, and the `Session` facade (67 unit tests). `cli/`
-provides the headless `ams2-tools` binary over `core` (12 unit tests). `gui/` is still a
-placeholder; the mod manager and GUI follow in Phase 3. The technology stack is decided
-(Rust + GTK4/libadwaita via gtk4-rs, Flatpak-first — decisions D1–D10 in
+**Status: Phase 2 core + CLI + initial GUI shell landed, including pinned ReShade
+auto-download (2026-12-25).** `core` implements the ReShade installer end to end —
+Steam/AMS2 discovery, pinned checksum-verified ReShade 6.9.1 download when no local
+payload is given, ReShade setup-exe payload extraction (no Wine), versioned state,
+transactional install/uninstall, status inspection, and the `Session` facade (67 unit
+tests). `cli/` provides the headless `ams2-tools` binary over `core` (12 unit tests).
+`gui/` is a GTK4/libadwaita mod-manager-style shell over `core::Session` (6 unit
+tests): startup ReShade status, install/uninstall/local-payload flows, details, and
+placeholder preset rows with radio selection. Real ReShade preset/shader management and
+the full mod manager still follow in Phase 3. The technology stack is decided (Rust +
+GTK4/libadwaita via gtk4-rs, Flatpak-first — decisions D1–D11 in
 `docs/04-open-decisions.md`); research tasks R1/R2 are largely answered, with real
 in-game ReShade verification still pending — see `docs/03-domain-notes.md`. Remaining
 ReShade gaps vs. LeShade are tracked in `docs/05-reshade-parity.md`. Frontend policy
-(D10): the GUI will expose all functionality; the CLI covers the basic headless
+(D10): the GUI exposes all current functionality; the CLI covers the basic headless
 operations (install/uninstall/status/locate), while fine editing and multi-step
 workflows are GUI-only.
 
@@ -65,6 +68,36 @@ cargo run -p ams2-tools-cli -- reshade uninstall
 - Exit codes: `0` success, `1` runtime/core error, `2` usage error. `--help` (and
   per-command `--help`) and `--version` are available.
 
+## GUI
+
+```sh
+cargo run -p ams2-tools-gui
+```
+
+The GTK4/libadwaita app is a thin shell over `core::Session` (it inherits all
+validation/conflict/state behavior from `core`):
+
+- The **ReShade** section sits at the top, styled for mod management. On startup it
+  checks status: if ReShade is absent it shows a red warning next to the section header
+  and an **Install** button; if installed the button disappears and green text shows
+  `Installed version 6.9.1`.
+- **Install** downloads the pinned ReShade setup (after a confirmation dialog showing
+  the URL/version/license/SHA-256 notice required by P5). The main menu also offers
+  `Download and Install ReShade…` (re-run/repair), `Install ReShade from File…` (local
+  setup `.exe` or ReShade DLL + optional `d3dcompiler_47.dll`; never downloads),
+  `Uninstall ReShade…` (confirmation; preserves modified/user files), `Game & Status
+  Details` (discovery + full status), `Refresh Status`, and `About AMS2 Tools`. Install
+  and uninstall run off the UI thread and report structured outcomes/errors.
+- Three **placeholder preset rows** (`Cinematic.ini`, `Natural.ini`, `Vibrant.ini`) are
+  shown with mutually exclusive radio buttons and an `Active` badge until preset
+  add/remove/edit lands in `core`; selection is presentation-only and touches no files.
+- Build requirements: Rust 1.92+ (workspace MSRV set by `gtk4` 0.11.5) and GTK4 >= 4.10
+  + libadwaita >= 1.5 development packages (`pkg-config`). On the current host these
+  dev packages are not installed; see `docs/03-domain-notes.md` ("Dev environment").
+- Current limitation: the green installed-version label uses `core`'s pinned
+  `RESHADE_VERSION` because state schema v1 does not record a payload version (correct
+  for the automatic pinned download; see `docs/02-invariants.md` oddity 13).
+
 ## Layout
 
 ```
@@ -72,7 +105,7 @@ AGENTS.md       # agent rules + docs map
 Cargo.toml      # cargo workspace root (core, cli, gui)
 core/           # crate: all domain logic (zero GUI deps) — P1–P6 live + tested here
 cli/            # crate: headless `ams2-tools` CLI over core::Session
-gui/            # crate: GTK4/libadwaita frontend (stub for now)
+gui/            # crate: GTK4/libadwaita mod-manager-style GUI over core::Session
 docs/           # project memory: vision, structure, invariants, domain notes, decisions, parity
 LICENSE         # MIT
 ```

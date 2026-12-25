@@ -216,15 +216,25 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
 - `PrefixBootfilesNaming`: bootfile packages are identified by a configurable name
   prefix; the generated combined list package is `<prefix>_generated`.
 
-## Rust GTK toolchain — surveyed 2026-12-24
+## Rust GTK toolchain — surveyed 2026-12-24, pinned 2026-12-25
 
 - `gtk4-rs`: bindings at 0.11.x (0.11.5 shipped Sept 2026), MIT-licensed; the official
-  gtk-rs book includes a libadwaita chapter. `[verified — web search 2026-12-24]`
-- `libadwaita` crate: safe bindings tracking libadwaita 1.x; a third-party project was
-  seen using libadwaita-rs 0.9 with the `v1_5` feature flag. `[verified via search
-  snippet — confirm exact current version on crates.io at scaffold time]`
+  gtk-rs book includes a libadwaita chapter. `[verified — crates.io + crate manifest
+  2026-12-25]` The pinned `gtk4` 0.11.5 crate declares `rust-version = "1.92"`, which
+  raises the workspace MSRV from 1.85 to **1.92**. `[verified 2026-12-25]`
+- `libadwaita` crate: exact version **0.9.2**, MIT-licensed, safe bindings tracking
+  libadwaita 1.x. `[verified — crates.io 2026-12-25]` The host runtime is GTK **4.24.2**
+  / libadwaita **1.10.0**; GUI feature flags are `gtk4/v4_10` and
+  `libadwaita/v1_5,gtk_v4_10` (GTK >= 4.10 / libadwaita >= 1.5 baseline).
+  `[verified 2026-12-25]`
 - gtk-rs crates stay on 0.x with breaking changes between minors → pin exact versions
-  (D1 constraint). `[assumed from version history; confirm at scaffold time]`
+  in `gui/Cargo.toml` (D1 constraint, D6/D11). The transitive tree is all permissive
+  (MIT / Apache-2.0 / ISC / BSD-3-Clause / Unlicense / CDLA-Permissive-2.0).
+  `[verified via cargo tree 2026-12-25]`
+- libadwaita's built-in CSS status classes `.error` (red), `.success` (green) and
+  `.accent` are available in the bundled `gtk.css` and work across light/dark themes;
+  the GUI uses them instead of custom color CSS. `[verified via gresource extract
+  2026-12-25]`
 - Real-world GTK4/libadwaita Rust apps exist (e.g. Mission Center). `[assumed — not needed
   for the decision; verify at scaffold time if useful as a reference codebase]`
 
@@ -254,18 +264,23 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   **not the normal workflow** and should not be used when host execution is possible.
   Limitation: crates whose build script / proc macro must compile-and-link a host binary
   fail in the sandbox (tried `serde_json`/`sha2`/`crc32fast`, reverted — D6).
-- **Host status (owner-confirmed 2026-12-24):** flatpak **and** gcc are already
-  installed on the host; the scaffold's `cargo test` ran successfully on the host
-  (build + link + test end-to-end). Phase 2 core passed **54/54 tests** on 2026-12-24;
-  after the CLI/session work (2026-12-25), `cargo test --workspace` passed **70/70**
-  tests on the host gnu target (59 core + 11 CLI + 0 GUI); after the D8 auto-download
-  change (2026-12-25) it passes **79/79** (67 core + 12 CLI + 0 GUI), and
-  `cargo clippy --workspace --all-targets -- -D warnings` was clean. Still
-  unconfirmed on the host: GTK4/libadwaita dev headers (needed when `gui/` gains real GTK
-  code — dnf-based hosts: `gtk4-devel libadwaita-devel`, or build inside
-  `org.gnome.Sdk`), and the GNOME runtime/SDK for the Flatpak packaging phase. No Wine is
-  needed for our file-only ReShade DX11 path or native ModFile mod installs (ReShade
-  section above); wine only if a future feature requires prefix registry access.
+- **Host status (owner-confirmed 2026-12-24; updated 2026-12-25):** flatpak, gcc,
+  rustc/cargo 1.101.0 + rustfmt + clippy are installed on the host. As of the initial
+  GUI (2026-12-25), `cargo test --workspace` passes **85/85** tests on the host gnu
+  target (67 core + 12 CLI + 6 GUI), `cargo clippy --workspace --all-targets -- -D
+  warnings` and `cargo fmt --all -- --check` are clean. (Earlier milestones: 54 core on
+  2026-12-24; 70 total = 59 core + 11 CLI; 79 total = 67 core + 12 CLI after D8.)
+  The host has GTK **4.24.2** and libadwaita **1.10.0** **runtime** libraries and
+  `gtk4-broadwayd`, but **not** `gtk4-devel`/`libadwaita-devel` dev packages (and sudo
+  requires a password). The 2026-12-25 GUI build used a temporary Fedora 45 devel
+  sysroot extracted to `/tmp/ams2-devel-root` with
+  `PKG_CONFIG_SYSROOT_DIR=/tmp/ams2-devel-root` and `PKG_CONFIG_PATH` pointing at its
+  `usr/lib64/pkgconfig` + `usr/share/pkgconfig`; a persistent host build needs those
+  dev packages (`dnf install gtk4-devel libadwaita-devel`) or builds inside
+  `org.gnome.Sdk`. The GNOME runtime/SDK for Flatpak packaging is still unconfirmed.
+  No Wine is needed for our file-only ReShade DX11 path or native ModFile mod installs
+  (ReShade section above); wine only if a future feature requires prefix registry
+  access.
 - **CLI live verification (2026-12-25)** `[verified on host]`: built
   `target/debug/ams2-tools` and ran it on the real host AMS2 install
   (`~/.local/share/Steam/steamapps/common/Automobilista 2`, x86-64). Before touching
@@ -298,6 +313,15 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   `~/.local/state/ams2-tools/state.json` remained absent. (Still not tested: launching
   AMS2 under Proton with ReShade; explicit `--payload` no-network behavior is covered
   structurally + by unit tests, not by packet capture.)
+- **GUI startup smoke (2026-12-25)** `[verified on host]`: built
+  `target/debug/ams2-tools-gui` and launched it under `gtk4-broadwayd :55` with
+  `GDK_BACKEND=broadway` inside a disposable `dbus-run-session`, using the real host
+  AMS2 install and default state path read-only. The process stayed alive until the
+  3-second timeout (`exit 124`) with no panic/Rust error (only portal/Broadway warnings
+  from the headless session). This verifies startup session/status load and window
+  creation only; **no interactive click-through or mutating GUI flow** was performed.
+  Install/uninstall behavior is core-tested and CLI live-verified above; GUI header/
+  preset/summary logic has 6 headless unit tests.
 
 ### The agent's sandbox (OpenCode runs as a Flatpak app)
 

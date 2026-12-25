@@ -5,14 +5,12 @@ members = ["core", "cli", "gui"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.92"
 license = "MIT"
 
 # D1 constraint: gtk-rs crates stay on 0.x with breaking changes between
-# minors — pin exact versions when `gui` gains its GTK dependency (needs
-# gtk4/libadwaita dev libraries on the build host; see docs/03-domain-notes.md).
-# gtk4 = "0.11"
-# libadwaita = "0.9"
+# minors — exact versions are pinned in `gui/Cargo.toml` (`gtk4 = "=0.11.5"`,
+# `libadwaita = "=0.9.2"`, which sets the workspace MSRV of 1.92).
 
 [workspace.lints.rust]
 # D1 rationale: memory safety is why this project chose Rust over C. Our own

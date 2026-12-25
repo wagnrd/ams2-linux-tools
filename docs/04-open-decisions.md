@@ -46,8 +46,10 @@ recorded here.
   D9) gets built and
   tested once, for both features; (c) LeShade proves the Linux demand but requires
   Wine at runtime.
-- Consequence: Phase 2 = ReShade installer (in `core`; `gui/` placeholder); the mod
-  manager and the unified GUI follow in Phase 3. Active research blocker: **R2**.
+- Consequence: Phase 2 = ReShade installer (in `core`; `gui/` placeholder at the time);
+  the mod manager and the unified GUI follow in Phase 3. Active research blocker: **R2**.
+  (2026-12-25: the initial GUI shell landed earlier than this split expected — see D11;
+  real preset/shader/mod management is still Phase 3.)
 
 ## D3 — Repo shape — **decided: cargo workspace** (2026-12-24)
 
@@ -114,6 +116,17 @@ recorded here.
   our own parsers, and the parsers are narrow (read-only, bounded, single-entry ZIP
   extraction into memory). The HTTPS stack is isolated to `core/src/reshade/download.rs`
   and required by D8 (D9: logic belongs in `core`, not duplicated per frontend).
+  **Amended 2026-12-25 (D11 GUI):** `gui` depends on pinned
+    `gtk4 = "=0.11.5"` (MIT; feature `v4_10`) and `libadwaita = "=0.9.2"` (MIT;
+    features `v1_5`, `gtk_v4_10`). `cargo tree` licenses are all permissive and
+    MIT-compatible (MIT / Apache-2.0 / ISC / BSD-3-Clause / Unlicense /
+    CDLA-Permissive-2.0). `gtk4` 0.11.5 declares `rust-version = "1.92"`, so the
+    workspace MSRV rose from 1.85 to **1.92**. The bindings add proc-macro/build-script
+    crates (`glib-macros`, `gtk4-macros`, `system-deps`, `pkg-config`) and require
+    GTK4 >= 4.10 and libadwaita >= 1.5 dev libraries/pkg-config at build time; runtime
+    GUI code stays network-free (D9) and Flatpak will supply the libraries (D4).
+    Workspace `unsafe_code = "deny"` still applies to our crates (the bindings
+    encapsulate their internals).
 - Consequences: adding any dependency requires checking license compatibility (I4) and
   updating this decision; the hand-written parsers must reject malformed/unsupported
   input loudly (already tested). Network/TLS code lives only in `core` for the pinned
@@ -200,9 +213,10 @@ recorded here.
     `03-domain-notes.md`/help/README; no version picker, mirror fallback, caching, or
     update check in this decision.
 - Rationale: makes the common install path one command while preserving P5 and
-  supply-chain safety through an exact version + checksum pin; keeps CLI and future GUI
-  behavior identical and testable without network; leaves the unverified Microsoft DLL
-  and Authenticode validation out of scope.
+  supply-chain safety through an exact version + checksum pin; keeps CLI and GUI
+  behavior identical (initial GUI shell landed 2026-12-25, D11) and testable without
+  network; leaves the unverified Microsoft DLL and Authenticode validation out of
+  scope.
 - Revisit trigger: in-game verification selects a different recommended ReShade version
   (bump pin), or owner wants cached downloads/version picker/update checks, or
   `d3dcompiler_47.dll` redistribution licensing is verified.
@@ -222,10 +236,10 @@ recorded here.
     health, shader-directory state, unmanaged paths occupying target locations).
     Frontends receive structured core types and perform no path derivation,
     validation, conflict resolution, hashing, or state logic.
-  - **Independent wrappers, no shared frontend crate.** Both `cli/` and the future
-    `gui/` depend directly on `core` only; neither knows about the other. GUI is
-    still a placeholder until Phase 3; its planned interface is documented in
-    `01-project-structure.md` ("Planned GUI layer").
+  - **Independent wrappers, no shared frontend crate.** Both `cli/` and `gui/` depend
+    directly on `core` only; neither knows about the other. At the time of D9 the GUI
+    was still a placeholder; the initial shell landed 2026-12-25 (D11) and is
+    documented in `01-project-structure.md` ("GUI").
   - **CLI crate and dependency policy.** Add workspace member `cli/` (package
     `ams2-tools-cli`, binary `ams2-tools`) with a hand-written argument parser and
     no third-party dependencies beyond `core` (consistent with D6). Commands:
@@ -281,3 +295,53 @@ recorded here.
   for the basic operations or record the CLI gap (with reason and owner decision) in
   `01-project-structure.md` (CLI section). "GUI-only" means an intentional, documented
   CLI omission, not an oversight.
+
+## D11 — Initial GUI shell & placeholder ReShade presets — **decided** (2026-12-25)
+
+- Context: the owner asked for a real GTK4/libadwaita GUI covering the existing CLI
+  functionality, styled like a mod manager ("ReShade presets/shaders are mods"), with a
+  ReShade section at the top listing installed presets. Startup must check ReShade:
+  absent → red warning + `Install` button beside the section header; installed → the
+  button disappears and green text reads `Installed version x.xx`. Core has no preset
+  management yet, so the owner asked for three placeholder presets with mutually
+  exclusive radio buttons for now.
+- Decision:
+  - Implement `gui/` as a thin GTK4/libadwaita shell over `core::Session` using pinned
+    `gtk4 = "=0.11.5"` and `libadwaita = "=0.9.2"` (D1/D6/D11; workspace MSRV 1.92).
+    `gui/src/app.rs` owns widgets/dialogs/background-thread marshalling; `gui/src/model.rs`
+    is pure presentation (header state, notices, outcome/status formatting, placeholder
+    preset selection) with unit tests, and still delegates every discovery/validation/
+    mutation/state decision to `core`. Provisional app id: `io.github.wagnrd.Ams2Tools`.
+  - **Startup check:** `Session::discover()` + `Session::status()` on activation.
+    Discovery/status failure shows a status page with the error and a retry button.
+  - **ReShade header:** first group, title `ReShade`. Not installed → red `error` label
+    `ReShade is not installed` + suggested `Install` button; installed → green `success`
+    label `Installed version <RESHADE_VERSION>` and the Install button is hidden.
+    Busy operations show a spinner and busy text, hide the button, and disable actions.
+    Because state schema v1 records `payload_source`/`payload_sha256` but no payload
+    version, the label uses core's pinned `RESHADE_VERSION` (accurate for the D8
+    auto-download; a limitation for arbitrary local payloads — see parity/oddity).
+  - **CLI parity in the GUI (D10):** first `Install` press shows the P5 notice
+    (version/URL/license/SHA-256, `RESHADE_*` constants) in a confirmation dialog before
+    calling `Session::install_reshade_downloaded` (auto-download when no local payload).
+    The main menu also exposes `Download and Install ReShade…` (re-run/repair, same
+    confirmation), `Install ReShade from File…` (file chooser for local setup `.exe`/DLL
+    plus optional `d3dcompiler_47.dll`, never downloads), `Uninstall ReShade…`
+    (confirmation; destructive response), `Game & Status Details` (game locate info +
+    full ReShade status rows), `Refresh Status`, and `About AMS2 Tools`. Install and
+    uninstall execute on a blocking worker (`gio::spawn_blocking`) and marshal results
+    back with `glib::MainContext::spawn_local`; structured outcomes/errors appear in
+    alert dialogs.
+  - **Placeholder presets (explicitly temporary):** three hardcoded `ExamplePreset` rows
+    (Cinematic/Natural/Vibrant) with exclusive `GtkCheckButton` radios and a single
+    visual `Active` badge. Selection is in-memory UI state only — no files are created,
+    read or modified, and nothing is written to `core` state. Real preset/shader
+    add/remove/edit and activation remain absent until they land core-first with their
+    inverse (P6); this is the tracked parity gap.
+- Rationale: delivers the requested mod-manager-style shell and startup/install UX
+  while keeping P1–P6, P5 (no hidden network) and D9 (thin frontends) intact. The
+  placeholder rows avoid pretending to manage files core cannot yet safely manage.
+- Revisit trigger: core gains preset/shader management (replace placeholders with real
+  rows + add/remove/edit/activate); state records payload version (show real version);
+  owner wants layout/feature changes; Flatpak packaging (D4) replaces the provisional
+  app-id/build setup.

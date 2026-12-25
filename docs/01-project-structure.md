@@ -1,12 +1,14 @@
 # 01 — Project Structure
 
-- Status: **Phase 2 core + CLI landed, including pinned ReShade auto-download
-  (2026-12-25)** — `core` implements the ReShade installer, pinned verified download,
-  the `Session` facade and status inspection (67 unit tests); `cli/` is the headless
-  frontend over `core` (12 unit tests); `gui/` is still a placeholder (D2); layout per
-  D1/D3/D4/D8/D9. Update this file in the same commit that changes the layout — rule I1.
+- Status: **Phase 2 core + CLI + initial GUI shell landed, including pinned ReShade
+  auto-download (2026-12-25)** — `core` implements the ReShade installer, pinned
+  verified download, the `Session` facade and status inspection (67 unit tests); `cli/`
+  is the headless frontend over `core` (12 unit tests); `gui/` is a real
+  GTK4/libadwaita mod-manager-style shell over `core` with placeholder preset rows
+  (6 unit tests, D11); layout per D1/D3/D4/D8/D9/D10/D11. Update this file in the same
+  commit that changes the layout — rule I1.
 
-## Current layout (2026-12-25, Phase 2 core + CLI)
+## Current layout (2026-12-25, Phase 2 core + CLI + initial GUI)
 
 ```
 ams2-tools/
@@ -28,7 +30,7 @@ ams2-tools/
 │       ├── steam.rs           # Steam roots, libraryfolders.vdf, appmanifest_*.acf
 │       ├── game.rs            # Ams2Install locator: Steam → library → exe → prefix
 │       ├── state.rs           # state.json schema, safe paths, atomic persistence
-│       ├── session.rs         # Session facade used by CLI + future GUI (D9)
+│       ├── session.rs         # Session facade used by CLI + GUI (D9)
 │       └── reshade/
 │           ├── mod.rs         # module re-exports
 │           ├── download.rs    # pinned ReShade 6.9.1 HTTPS download + SHA-256 check (D8)
@@ -42,9 +44,12 @@ ams2-tools/
 │       ├── main.rs            # entry point, exit codes (usage 2, runtime 1), Session calls
 │       ├── args.rs            # command parser + help text (no clap)
 │       └── render.rs          # presentation-only result formatting
-├── gui/                       # crate: gtk4-rs + libadwaita (stub until build host
-│   ├── Cargo.toml             #   provides GTK4/libadwaita dev libraries and Phase 3)
-│   └── src/main.rs            # placeholder binary
+├── gui/                       # crate ams2-tools-gui, binary `ams2-tools-gui` (D1/D11)
+│   ├── Cargo.toml             # core + pinned gtk4 "=0.11.5" / libadwaita "=0.9.2"
+│   └── src/
+│       ├── main.rs            # GTK entry point (app::run)
+│       ├── app.rs             # widgets, dialogs, file chooser, worker marshalling
+│       └── model.rs           # pure presentation helpers + placeholder presets (tests)
 └── docs/
     ├── README.md              # docs index + reading order
     ├── 00-vision.md           # goals, vision, non-goals, roadmap
@@ -58,11 +63,11 @@ ams2-tools/
 Planned but **not yet created**: `packaging/flatpak/` (manifest, appdata, icon — D4).
 It lands when its phase starts; add it to the tree above in the same commit (rule I1).
 
-Workspace facts recorded at scaffold time (2026-12-24): resolver 2; **edition 2024**;
-`rust-version = 1.85` (MSRV floor — edition 2024 requires it); workspace lint
+Workspace facts recorded at scaffold time (2026-12-24) and updated with the GUI
+(2026-12-25): resolver 2; **edition 2024**; `rust-version = 1.92` (raised from 1.85
+because pinned `gtk4` 0.11.5 requires Rust 1.92; D11); workspace lint
 `unsafe_code = "deny"` (D1 rationale: memory safety is why this project chose Rust);
-gtk-rs dependency versions stay commented out in the manifests until the build host
-provides GTK4/libadwaita dev libraries — then pin exact versions per D1.
+exact gtk-rs pins live in `gui/Cargo.toml` per D1/D6/D11.
 
 ## Core module map (2026-12-25)
 
@@ -102,7 +107,7 @@ provides GTK4/libadwaita dev libraries — then pin exact versions per D1.
   per-managed-file health (`intact`/`modified`/`missing`/`not_regular_file`), shader
   directory state (`present`/`missing`/`not_directory`, managed flag), and existing
   unmanaged target paths (`dxgi.dll`, `d3dcompiler_47.dll`, `ReShade.ini`). Never
-  mutates anything; used by both CLI and future GUI.
+  mutates anything; used by both CLI and GUI.
 - **`session.rs`** — `Session` facade for frontends (D9): `discover()` (from `$HOME`
   and `$XDG_STATE_HOME`), `discover_in(home, xdg_state_home)` for deterministic tests,
   `game()`, `state_path()`, `history()`, `status()`, `install_reshade(payload_path,
@@ -147,8 +152,9 @@ provides GTK4/libadwaita dev libraries — then pin exact versions per D1.
   by design** — still implemented/tested in `core`, just without a CLI command. Any
   functionality too complex or awkward for a good CLI must be explicitly recorded here
   (with the reason) and flagged to the owner for a decision, never silently omitted.
-  Currently GUI-only by this policy: none listed yet (GUI itself is Phase 3; the
-  ReShade fine-editing features land there and will be tracked here when implemented).
+  Currently GUI-only by this policy: none recorded yet — the initial GUI (below)
+  exposes the same ReShade operations as the CLI; future fine editing (INI/preset
+  tuning, multi-step conflict workflows) will be listed here when implemented.
 
 ### Dependency policy (D6)
 
@@ -162,34 +168,63 @@ script/C toolchain requirement, so host remains the canonical build environment 
 Flatpak needs the SDK toolchain. Everything else (SHA-256, JSON, VDF, PE, ZIP reader)
 is hand-written and tested in-crate. See D6 (amended 2026-12-25).
 
-## Planned GUI layer (Phase 3 — not implemented yet, D9/D10)
+`gui`'s direct deps (D11): pinned `gtk4 = "=0.11.5"` (MIT; feature `v4_10`) and
+`libadwaita = "=0.9.2"` (MIT; features `v1_5`, `gtk_v4_10`). Transitive licenses are all
+permissive/MIT-compatible (MIT, Apache-2.0, ISC, BSD-3-Clause, Unlicense,
+CDLA-Permissive-2.0; verified via `cargo tree`). These bindings add proc-macro/build
+script crates and require `pkg-config` plus GTK4 >= 4.10 and libadwaita >= 1.5 dev
+libraries (or the GNOME SDK in Flatpak); `gtk4` 0.11.5 sets the workspace MSRV to 1.92.
+Runtime GUI code makes no network calls of its own (D9).
 
-`gui/` remains a placeholder until the build host provides GTK4/libadwaita dev
-libraries and Phase 3 frontend work starts. Per D10 the GUI is the complete frontend:
-**every user-facing functionality must be available in the GUI** (CLI covers the basic
-headless operations; fine editing and multi-step processes are GUI-only). Its interface
-is planned around the same `core::Session` API as the CLI, with **no duplicated domain
-logic**:
+## GUI (`gui/`, initial shell landed 2026-12-25 — D1/D4/D9/D10/D11)
 
-- Startup: `Session::discover()` + `session.status()`; show the ReShade page with game
-  root, executable/prefix, installed state, payload hash/source, managed-file health,
-  shader directory state, and unmanaged target paths.
-- Actions: file chooser(s) for the local ReShade setup `.exe`/DLL and optional
-  `d3dcompiler_47.dll`; call `install_reshade()` / `uninstall_reshade()` off the GTK
-  main thread; render the structured `InstallOutcome`/`UninstallOutcome` (created,
-  replaced, removed, kept_modified, skipped_existing, dirs created/removed/kept). For
-  D8 auto-download the GUI must show the same version/URL/license/checksum notice and
-  only call `install_reshade_downloaded()` after the user's explicit install action
-  without a chosen local payload; it uses `RESHADE_*` constants from `core`.
-- Safety UX: confirmation dialog before uninstall; surface `Error::Conflict` /
-  `Error::State` and modified-file/unmanaged-path status directly from core data; never
-  overwrite or silently discard user files.
-- Boundary: GUI may display/select/render only — path derivation, payload validation,
-  conflict resolution, hashing, state and mutations stay in `core`. Future features
-  (e.g. mod manager, shader/preset fine editing) must land in `core` first with their
-  inverse (P6), then be wired into the GUI (always, per D10) and into the CLI for basic
-  operations — or explicitly recorded as GUI-only/awaiting owner decision if too complex
-  for the CLI (D10).
+Package `ams2-tools-gui`, binary **`ams2-tools-gui`**; provisional app id
+`io.github.wagnrd.Ams2Tools`. Per D10 the GUI is the complete frontend for current
+functionality; it calls the same `core::Session` API as the CLI and duplicates no
+domain logic:
+
+- **Startup check:** `Session::discover()` + `session.status()` on activation. Failure
+  shows an `AdwStatusPage` with the core error text and a `Try Again` button; success
+  shows a `PreferencesPage` with the **ReShade group first**, followed by game info
+  (`game_info_rows`: root, executable, arch, Steam/library roots, Proton prefix, state
+  file).
+- **ReShade header:** `ReshadeHeader` derived from `core` status. Absent → red
+  (`error` class) `ReShade is not installed` + suggested `Install` button beside the
+  group title; installed → green (`success` class) `Installed version 6.9.1` (pinned
+  `RESHADE_VERSION`, see oddity 13) and the Install button is hidden. While busy, a
+  spinner/busy text replaces the status and actions are disabled.
+- **Actions/menu (all CLI operations reachable):**
+  - initial `Install` / menu `Download and Install ReShade…` → confirmation dialog
+    showing the P5 notice (version/URL/license/checksum from `RESHADE_*`), then
+    `Session::install_reshade_downloaded(None)`;
+  - menu `Install ReShade from File…` → modal chooser window for a local setup `.exe`
+    or ReShade DLL (required) and optional `d3dcompiler_47.dll`
+    (`gtk::FileDialog`), then `Session::install_reshade(&payload, hlsl)` — never
+    downloads;
+  - menu `Uninstall ReShade…` → confirmation dialog (destructive response), then
+    `Session::uninstall_reshade()`;
+  - menu `Game & Status Details` → dialog rendering locate info + full
+    `ReShadeStatus` rows (record/source/hash, managed-file health, shader dirs,
+    unmanaged paths); `Refresh Status` re-runs discovery/status; `About AMS2 Tools`
+    shows version/MIT license.
+  - Mutations run off the GTK main thread via `gio::spawn_blocking`, results delivered
+    with `glib::MainContext::spawn_local`; structured `InstallOutcome`/`UninstallOutcome`
+    and errors are shown in `AdwAlertDialog` summaries from `model.rs`.
+- **Placeholder presets:** three hardcoded example rows (`Cinematic.ini`, `Natural.ini`,
+  `Vibrant.ini`) with exclusive `GtkCheckButton` radios and one visual `Active` badge;
+  `PresetList` selection is in-memory only and touches no files or `core` state (D11).
+- **Presentation split:** `app.rs` = widgets/dialogs/worker marshalling;
+  `model.rs` = pure header/notice/summary/row/preset helpers with 6 unit tests (no GTK
+  dependency). No custom CSS: uses libadwaita `.error`/`.success`/`.accent` styles.
+- **Not yet implemented (Phase 3+):** real preset/shader list + add/remove/edit/activate
+  (must land in `core` with its inverse first, then replace placeholder rows), mod
+  management, ReShade.ini fine editing, conflict-resolution wizard, Flatpak packaging
+  (D4; manifest needs `--share=network` for D8 auto-download and final app id).
+- **Boundary:** GUI may display/select/render only — path derivation, payload
+  validation, conflict resolution, hashing, state and mutations stay in `core`. Future
+  features must land in `core` first with their inverse (P6), then be wired into the
+  GUI (always, per D10) and into the CLI for basic operations — or explicitly recorded
+  as GUI-only/awaiting owner decision if too complex for the CLI (D10).
 
 ## Crate responsibilities (D3 — binding)
 
@@ -211,15 +246,17 @@ The rule that makes this more than decoration: **every P1–P6 safety behavior l
   the index in `docs/README.md` and the map in `../AGENTS.md`.
 - **One fact, one home.** Each piece of knowledge has a single canonical doc (see the
   "Where to look for what" table in `../AGENTS.md`); link rather than duplicate.
-- **Rust:** edition **2024**, MSRV floor `rust-version = 1.85` (recorded above);
-  gtk-rs bindings will be pinned to exact versions when `gui` gains them (0.x breaks
-  between minors — D1 constraint); workspace lints live in the root `Cargo.toml`
-  (`unsafe_code = "deny"`); `cargo test` is the test entry point. Test fixtures are
-  generated on the fly in per-test temp directories (`game::test_support::fake_steam_root`,
-  `pe::test_support::fake_dll`, `archive::test_support::build_zip`,
-  `steam::test_support::write_library_folders`) — no checked-in fixture tree yet.
-  **Where tests run:** the host is the canonical build/test environment (`cargo test`);
-  the agent runs build/test/tool commands on the host via `flatpak-spawn --host`
-  (owner rule 2026-12-24: do not execute in the sandbox unless absolutely necessary —
-  see `03-domain-notes.md`, "Dev environment").
+- **Rust:** edition **2024**, workspace MSRV `rust-version = 1.92` (set by pinned
+  `gtk4` 0.11.5, D11; was 1.85 before the GUI); gtk-rs bindings are pinned to exact
+  versions in `gui/Cargo.toml` (0.x breaks between minors — D1 constraint); workspace
+  lints live in the root `Cargo.toml` (`unsafe_code = "deny"`); `cargo test` is the
+  test entry point. Test fixtures are generated on the fly in per-test temp directories
+  (`game::test_support::fake_steam_root`, `pe::test_support::fake_dll`,
+  `archive::test_support::build_zip`, `steam::test_support::write_library_folders`) —
+  no checked-in fixture tree yet. GUI builds need `pkg-config` + GTK4/libadwaita dev
+  libraries (host currently lacks `-devel` packages; see `03-domain-notes.md`, "Dev
+  environment"). **Where tests run:** the host is the canonical build/test environment
+  (`cargo test`); the agent runs build/test/tool commands on the host via
+  `flatpak-spawn --host` (owner rule 2026-12-24: do not execute in the sandbox unless
+  absolutely necessary — see `03-domain-notes.md`, "Dev environment").
 - **Commit messages** explain *why*, not just *what* (see `../AGENTS.md`).

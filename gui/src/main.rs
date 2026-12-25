@@ -1,12 +1,14 @@
-//! Placeholder frontend — the real GTK4/libadwaita shell lands once the build host
-//! provides GTK4 + libadwaita dev libraries (docs/04-open-decisions.md D1/D3/D4,
-//! docs/03-domain-notes.md "Dev environment"). Until then this stub keeps the
-//! workspace green everywhere (including sandboxes without a C toolchain).
+//! GTK4/libadwaita frontend for ams2-tools.
+//!
+//! Thin mod-manager-style shell over `core::Session` (D1/D3/D9/D10). All
+//! ReShade install/uninstall/status logic stays in `core`; preset rows in the
+//! list are presentation-only placeholders until preset management lands there.
 
-fn main() {
-    eprintln!(
-        "ams2-tools-gui: placeholder build.\n\
-         The GTK4/libadwaita frontend requires gtk4 + libadwaita dev libraries\n\
-         on the build host (Fedora: sudo dnf install gtk4-devel libadwaita-devel)."
-    );
+mod app;
+mod model;
+
+use libadwaita::glib;
+
+fn main() -> glib::ExitCode {
+    app::run()
 }
