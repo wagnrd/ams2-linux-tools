@@ -51,12 +51,13 @@ with SHA-256 verification; the only network path — P5, D8, oddity 12),
 bytes; explicit local payloads never reach the download module),
 `core/src/reshade/status.rs` (read-only health/unmanaged-target reporting),
 `core/src/session.rs` (the only frontend-facing facade: `install_reshade` for explicit
-local payloads and `install_reshade_downloaded` for the D8 download path, D9). CLI/GUI
-are independent thin wrappers; `cli/src/*` contains argument parsing and presentation
-only, `gui/src/app.rs` owns widgets/dialogs/background marshalling and
-`gui/src/model.rs` pure presentation formatting/normalization (D9/D11) — no mutation
-logic. Details in `01-project-structure.md` ("Core module map", "GUI") and
-D7/D8/D9/D10/D11.
+local payloads, `install_reshade_downloaded` for the D8 download path, and
+`InstallProgress` callbacks for D12, D9). CLI/GUI are independent thin wrappers;
+`cli/src/*` contains argument parsing and presentation only, `gui/src/app.rs` owns
+widgets/dialogs/background & progress marshalling and `gui/src/model.rs` pure
+presentation formatting/normalization/activity state (D9/D11/D12) — no mutation logic.
+Details in `01-project-structure.md` ("Core module map", "GUI") and
+D7/D8/D9/D10/D11/D12.
 
 ## Known traps / oddities (discovered so far)
 
@@ -188,3 +189,14 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
     records payload version. Status/details dialogs show the recorded source/hash for
     truth. Revisit with real version tracking in core/state (tracked in
     `05-reshade-parity.md`).
+14. **Activity progress is UI state only; domain truth still comes from `core`**
+    `[verified in code/tests 2026-12-25]`. The GUI header button, sidebar overview and
+    per-row indicators are derived from `gui/src/model.rs::ActivityList`, never from a
+    second source of domain truth. Overall progress aggregates only *active* tasks with
+    a known total; installs/uninstalls without measurable progress produce a loading
+    spinner, and an empty/finished set produces the idle down arrow. Worker progress
+    events are marshalled through `std::sync::mpsc` + a 50 ms `glib` timeout; events for
+    already completed/failed tasks are dropped so final state cannot regress. The busy
+    ReShade Install button is insensitive and labeled `Installing`; menu actions stay
+    disabled (D12). Progress callbacks run on the caller's thread and add no dependencies
+    or background threads in `core`.

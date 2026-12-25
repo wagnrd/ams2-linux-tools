@@ -6,26 +6,271 @@
 //! `core::Session`.
 
 use std::cell::{Cell, RefCell};
+use std::f64::consts::{FRAC_PI_2, TAU};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::mpsc;
+use std::time::Duration;
 
 use adw::gio;
 use adw::glib;
 use adw::gtk;
+use adw::gtk::pango;
 use adw::prelude::*;
 use libadwaita as adw;
 
 use ams2_tools_core::reshade::{InstallOutcome, ReShadeStatus, UninstallOutcome};
-use ams2_tools_core::{Error, Session};
+use ams2_tools_core::{Error, InstallProgress, Session};
 
-use crate::model::{self, PresetList};
+use crate::model::{self, ActivityList, ActivityStatus, ActivityTask, IndicatorState, PresetList};
 
 /// Reverse-DNS application id used when the GUI is eventually packaged (D4).
 const APP_ID: &str = "io.github.wagnrd.Ams2Tools";
 
+/// GNOME accent blue used for the circular download-progress fill.
+const PROGRESS_BLUE: (f64, f64, f64) = (53.0 / 255.0, 132.0 / 255.0, 228.0 / 255.0);
+
 enum OperationResult {
     Installed(Result<InstallOutcome, Error>),
     Uninstalled(Result<UninstallOutcome, Error>),
+}
+
+struct ProgressEvent {
+    task_id: u64,
+    progress: InstallProgress,
+}
+
+/// Sends progress events from the blocking worker thread to the GTK main loop.
+struct ProgressReporter {
+    task_id: u64,
+    sender: mpsc::Sender<ProgressEvent>,
+}
+
+impl ProgressReporter {
+    fn report(&self, progress: InstallProgress) {
+        let _ = self.sender.send(ProgressEvent {
+            task_id: self.task_id,
+            progress,
+        });
+    }
+}
+
+/// Shared dot indicator used by the header download button and sidebar cards.
+///
+/// - `Progress(fraction)` draws a blue pie/circle that fills clockwise.
+/// - `Loading` shows a spinner while installs/actions run without a fraction.
+/// - `Idle` shows a down arrow pointing at the downloads section.
+/// - `Done`/`Failed` show completion/error glyphs in sidebar rows.
+#[derive(Clone)]
+struct ProgressIndicator {
+    root: gtk::Stack,
+    area: gtk::DrawingArea,
+    spinner: gtk::Spinner,
+    icon: gtk::Image,
+    fraction: Rc<Cell<f64>>,
+}
+
+impl ProgressIndicator {
+    fn new(size: i32) -> Self {
+        let root = gtk::Stack::new();
+        root.set_halign(gtk::Align::Center);
+        root.set_valign(gtk::Align::Center);
+        root.set_hhomogeneous(false);
+        root.set_vhomogeneous(false);
+
+        let fraction = Rc::new(Cell::new(0.0_f64));
+        let area = gtk::DrawingArea::new();
+        area.set_content_width(size);
+        area.set_content_height(size);
+        area.set_halign(gtk::Align::Center);
+        area.set_valign(gtk::Align::Center);
+        let draw_fraction = Rc::clone(&fraction);
+        area.set_draw_func(move |_, cr, width, height| {
+            let width = f64::from(width);
+            let height = f64::from(height);
+            let center_x = width / 2.0;
+            let center_y = height / 2.0;
+            let radius = (width.min(height) / 2.0 - 1.5).max(0.0);
+            if radius <= 0.0 {
+                return;
+            }
+
+            // Neutral track so 0% still reads as a circular progress slot.
+            cr.set_source_rgba(0.5, 0.5, 0.5, 0.24);
+            cr.arc(center_x, center_y, radius, 0.0, TAU);
+            let _ = cr.fill();
+
+            let filled = draw_fraction.get().clamp(0.0, 1.0);
+            if filled > 0.0 {
+                cr.set_source_rgb(PROGRESS_BLUE.0, PROGRESS_BLUE.1, PROGRESS_BLUE.2);
+                let start = -FRAC_PI_2;
+                cr.move_to(center_x, center_y);
+                cr.arc(center_x, center_y, radius, start, start + filled * TAU);
+                cr.close_path();
+                let _ = cr.fill();
+            }
+        });
+
+        let spinner = gtk::Spinner::new();
+        spinner.set_size_request(size, size);
+        spinner.set_halign(gtk::Align::Center);
+        spinner.set_valign(gtk::Align::Center);
+
+        let icon = gtk::Image::from_icon_name("go-down-symbolic");
+        icon.set_pixel_size((size - 8).max(12));
+        icon.set_halign(gtk::Align::Center);
+        icon.set_valign(gtk::Align::Center);
+        icon.add_css_class("dim-label");
+
+        root.add_named(&area, Some("progress"));
+        root.add_named(&spinner, Some("loading"));
+        root.add_named(&icon, Some("icon"));
+
+        let indicator = Self {
+            root,
+            area,
+            spinner,
+            icon,
+            fraction,
+        };
+        indicator.set_state(IndicatorState::Idle);
+        indicator
+    }
+
+    fn set_state(&self, state: IndicatorState) {
+        match state {
+            IndicatorState::Progress(fraction) => {
+                self.spinner.stop();
+                self.fraction.set(fraction.clamp(0.0, 1.0));
+                self.area.queue_draw();
+                self.root.set_visible_child_name("progress");
+            }
+            IndicatorState::Loading => {
+                self.spinner.start();
+                self.root.set_visible_child_name("loading");
+            }
+            IndicatorState::Idle | IndicatorState::Done | IndicatorState::Failed => {
+                self.spinner.stop();
+                self.icon.remove_css_class("dim-label");
+                self.icon.remove_css_class("success");
+                self.icon.remove_css_class("error");
+                match state {
+                    IndicatorState::Idle => {
+                        self.icon.set_icon_name(Some("go-down-symbolic"));
+                        self.icon.add_css_class("dim-label");
+                    }
+                    IndicatorState::Done => {
+                        self.icon.set_icon_name(Some("object-select-symbolic"));
+                        self.icon.add_css_class("success");
+                    }
+                    IndicatorState::Failed => {
+                        self.icon.set_icon_name(Some("dialog-error-symbolic"));
+                        self.icon.add_css_class("error");
+                    }
+                    IndicatorState::Progress(_) | IndicatorState::Loading => unreachable!(),
+                }
+                self.root.set_visible_child_name("icon");
+            }
+        }
+    }
+}
+
+/// Widgets for one card in the downloads/installs sidebar list.
+struct ActivityRowWidgets {
+    id: u64,
+    card: gtk::Box,
+    status_label: gtk::Label,
+    indicator: ProgressIndicator,
+    progress_bar: gtk::ProgressBar,
+    indeterminate: Cell<bool>,
+}
+
+impl ActivityRowWidgets {
+    fn new(task: &ActivityTask) -> Self {
+        let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        card.add_css_class("card");
+
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        content.set_margin_top(12);
+        content.set_margin_bottom(12);
+        content.set_margin_start(12);
+        content.set_margin_end(12);
+
+        let top = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        let text_box = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        text_box.set_hexpand(true);
+        text_box.set_valign(gtk::Align::Center);
+
+        let title = gtk::Label::new(Some(&task.name));
+        title.set_xalign(0.0);
+        title.add_css_class("heading");
+        title.set_ellipsize(pango::EllipsizeMode::End);
+
+        let status_label = gtk::Label::new(Some(&task.status_text()));
+        status_label.set_xalign(0.0);
+        status_label.set_wrap(true);
+        status_label.set_wrap_mode(pango::WrapMode::WordChar);
+        status_label.add_css_class("caption");
+        status_label.add_css_class("dim-label");
+
+        text_box.append(&title);
+        text_box.append(&status_label);
+
+        let indicator = ProgressIndicator::new(28);
+        indicator.root.set_valign(gtk::Align::Center);
+
+        top.append(&text_box);
+        top.append(&indicator.root);
+
+        let progress_bar = gtk::ProgressBar::new();
+        progress_bar.set_show_text(false);
+        progress_bar.set_hexpand(true);
+
+        content.append(&top);
+        content.append(&progress_bar);
+        card.append(&content);
+
+        let row = Self {
+            id: task.id,
+            card,
+            status_label,
+            indicator,
+            progress_bar,
+            indeterminate: Cell::new(false),
+        };
+        row.update(task);
+        row
+    }
+
+    fn update(&self, task: &ActivityTask) {
+        self.status_label.set_text(&task.status_text());
+        self.status_label.remove_css_class("dim-label");
+        self.status_label.remove_css_class("success");
+        self.status_label.remove_css_class("error");
+        match task.status {
+            ActivityStatus::Downloading {
+                total: Some(total), ..
+            } if total > 0 => {
+                self.status_label.add_css_class("dim-label");
+                self.progress_bar
+                    .set_fraction(task.progress_fraction().unwrap_or(0.0));
+            }
+            ActivityStatus::Completed { .. } => {
+                self.status_label.add_css_class("success");
+                self.progress_bar.set_fraction(1.0);
+            }
+            ActivityStatus::Failed { .. } => {
+                self.status_label.add_css_class("error");
+                self.progress_bar.set_fraction(0.0);
+            }
+            _ => {
+                self.status_label.add_css_class("dim-label");
+                self.progress_bar.pulse();
+            }
+        }
+        self.indeterminate.set(task.is_indeterminate());
+        self.indicator.set_state(task.indicator());
+    }
 }
 
 /// Launch the GTK application.
@@ -50,6 +295,10 @@ struct Ui {
     session: RefCell<Option<Session>>,
     status: RefCell<Option<ReShadeStatus>>,
     presets: RefCell<PresetList>,
+    activity: RefCell<ActivityList>,
+    active_task: Cell<Option<u64>>,
+    progress_source: RefCell<Option<glib::SourceId>>,
+    pulse_source: RefCell<Option<glib::SourceId>>,
     busy: Cell<bool>,
     busy_text: RefCell<String>,
     stack: gtk::Stack,
@@ -58,6 +307,15 @@ struct Ui {
     status_label: gtk::Label,
     spinner: gtk::Spinner,
     install_button: gtk::Button,
+    header_indicator: ProgressIndicator,
+    sidebar_indicator: ProgressIndicator,
+    activity_button: gtk::ToggleButton,
+    split_view: adw::OverlaySplitView,
+    sidebar_close_button: gtk::Button,
+    activity_stack: gtk::Stack,
+    activity_list_box: gtk::Box,
+    activity_rows: RefCell<Vec<ActivityRowWidgets>>,
+    activity_overview_label: gtk::Label,
     preset_radios: Vec<gtk::CheckButton>,
     preset_badges: Vec<gtk::Label>,
     game_group: adw::PreferencesGroup,
@@ -111,9 +369,19 @@ fn build_ui(app: &adw::Application) -> Rc<Ui> {
         .menu_model(&menu)
         .build();
 
+    let header_indicator = ProgressIndicator::new(24);
+    let activity_button = gtk::ToggleButton::new();
+    activity_button.add_css_class("flat");
+    activity_button.set_child(Some(&header_indicator.root));
+    activity_button.set_tooltip_text(Some("Show downloads and installations"));
+    activity_button.update_property(&[gtk::accessible::Property::Label(
+        "Downloads and installations",
+    )]);
+
     let header = adw::HeaderBar::new();
     let title = adw::WindowTitle::new("AMS2 Tools", "Automobilista 2 mod manager");
     header.set_title_widget(Some(&title));
+    header.pack_start(&activity_button);
     header.pack_end(&menu_button);
 
     // ReShade section header: colored status text + Install button that
@@ -219,9 +487,121 @@ fn build_ui(app: &adw::Application) -> Rc<Ui> {
     stack.add_named(&error_page, Some("error"));
     stack.set_visible_child_name("main");
 
+    let sidebar_indicator = ProgressIndicator::new(28);
+
+    let sidebar_header = adw::HeaderBar::new();
+    sidebar_header.set_show_start_title_buttons(false);
+    sidebar_header.set_show_end_title_buttons(false);
+    let sidebar_title =
+        adw::WindowTitle::new("Activity", "Current and recent downloads & installs");
+    sidebar_header.set_title_widget(Some(&sidebar_title));
+    let sidebar_close_button = gtk::Button::from_icon_name("window-close-symbolic");
+    sidebar_close_button.set_tooltip_text(Some("Close activity sidebar"));
+    sidebar_header.pack_end(&sidebar_close_button);
+
+    let overview_card = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    overview_card.add_css_class("card");
+    overview_card.set_margin_top(12);
+    overview_card.set_margin_bottom(4);
+    overview_card.set_margin_start(12);
+    overview_card.set_margin_end(12);
+
+    let overview_content = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    overview_content.set_margin_top(12);
+    overview_content.set_margin_bottom(12);
+    overview_content.set_margin_start(12);
+    overview_content.set_margin_end(12);
+
+    let overview_text = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    overview_text.set_hexpand(true);
+    overview_text.set_valign(gtk::Align::Center);
+
+    let overview_title = gtk::Label::new(Some("Overview"));
+    overview_title.set_xalign(0.0);
+    overview_title.add_css_class("heading");
+
+    let overview_label_text = model::activity_overview_text(&ActivityList::new());
+    let activity_overview_label = gtk::Label::new(Some(&overview_label_text));
+    activity_overview_label.set_xalign(0.0);
+    activity_overview_label.set_wrap(true);
+    activity_overview_label.set_wrap_mode(pango::WrapMode::WordChar);
+    activity_overview_label.add_css_class("caption");
+    activity_overview_label.add_css_class("dim-label");
+
+    overview_text.append(&overview_title);
+    overview_text.append(&activity_overview_label);
+    overview_content.append(&overview_text);
+    overview_content.append(&sidebar_indicator.root);
+    overview_card.append(&overview_content);
+
+    let empty_box = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    empty_box.set_valign(gtk::Align::Center);
+    empty_box.set_halign(gtk::Align::Center);
+    empty_box.set_vexpand(true);
+    empty_box.set_margin_start(24);
+    empty_box.set_margin_end(24);
+
+    let empty_icon = gtk::Image::from_icon_name("folder-download-symbolic");
+    empty_icon.set_pixel_size(48);
+    empty_icon.add_css_class("dim-label");
+
+    let empty_title = gtk::Label::new(Some("No downloads or installs yet"));
+    empty_title.add_css_class("title-4");
+
+    let empty_description = gtk::Label::new(Some(
+        "Start a ReShade download or install to follow its progress here.",
+    ));
+    empty_description.set_wrap(true);
+    empty_description.set_justify(gtk::Justification::Center);
+    empty_description.add_css_class("caption");
+    empty_description.add_css_class("dim-label");
+
+    empty_box.append(&empty_icon);
+    empty_box.append(&empty_title);
+    empty_box.append(&empty_description);
+
+    let activity_list_box = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    activity_list_box.set_margin_top(12);
+    activity_list_box.set_margin_bottom(12);
+    activity_list_box.set_margin_start(12);
+    activity_list_box.set_margin_end(12);
+
+    let activity_scroll = gtk::ScrolledWindow::new();
+    activity_scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
+    activity_scroll.set_vexpand(true);
+    activity_scroll.set_child(Some(&activity_list_box));
+
+    let activity_stack = gtk::Stack::new();
+    activity_stack.set_vexpand(true);
+    activity_stack.add_named(&empty_box, Some("empty"));
+    activity_stack.add_named(&activity_scroll, Some("list"));
+    activity_stack.set_visible_child_name("empty");
+
+    let sidebar_content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    sidebar_content.append(&overview_card);
+    sidebar_content.append(&activity_stack);
+
+    let sidebar_view = adw::ToolbarView::new();
+    sidebar_view.add_top_bar(&sidebar_header);
+    sidebar_view.set_content(Some(&sidebar_content));
+    sidebar_view.add_css_class("sidebar");
+
+    let split_view = adw::OverlaySplitView::builder()
+        .sidebar_position(gtk::PackType::Start)
+        .collapsed(true)
+        .show_sidebar(false)
+        .enable_hide_gesture(true)
+        .enable_show_gesture(true)
+        .min_sidebar_width(320.0)
+        .max_sidebar_width(420.0)
+        .sidebar_width_fraction(0.32)
+        .build();
+    split_view.set_content(Some(&stack));
+    split_view.set_sidebar(Some(&sidebar_view));
+
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&header);
-    toolbar.set_content(Some(&stack));
+    toolbar.set_content(Some(&split_view));
     window.set_content(Some(&toolbar));
 
     let ui = Rc::new(Ui {
@@ -229,6 +609,10 @@ fn build_ui(app: &adw::Application) -> Rc<Ui> {
         session: RefCell::new(None),
         status: RefCell::new(None),
         presets: RefCell::new(presets),
+        activity: RefCell::new(ActivityList::new()),
+        active_task: Cell::new(None),
+        progress_source: RefCell::new(None),
+        pulse_source: RefCell::new(None),
         busy: Cell::new(false),
         busy_text: RefCell::new(String::new()),
         stack,
@@ -237,6 +621,15 @@ fn build_ui(app: &adw::Application) -> Rc<Ui> {
         status_label,
         spinner,
         install_button,
+        header_indicator,
+        sidebar_indicator,
+        activity_button,
+        split_view,
+        sidebar_close_button,
+        activity_stack,
+        activity_list_box,
+        activity_rows: RefCell::new(Vec::new()),
+        activity_overview_label,
         preset_radios,
         preset_badges,
         game_group,
@@ -264,6 +657,27 @@ fn info_row(title: &str, value: &str) -> adw::ActionRow {
 
 impl Ui {
     fn wire_events(self: &Rc<Self>) {
+        {
+            let split_view = self.split_view.clone();
+            self.activity_button.connect_toggled(move |button| {
+                split_view.set_show_sidebar(button.is_active());
+            });
+        }
+        {
+            let activity_button = self.activity_button.clone();
+            self.split_view.connect_show_sidebar_notify(move |view| {
+                let shown = view.shows_sidebar();
+                if activity_button.is_active() != shown {
+                    activity_button.set_active(shown);
+                }
+            });
+        }
+        {
+            let split_view = self.split_view.clone();
+            self.sidebar_close_button.connect_clicked(move |_| {
+                split_view.set_show_sidebar(false);
+            });
+        }
         {
             let weak = Rc::downgrade(self);
             self.install_button.connect_clicked(move |_| {
@@ -424,15 +838,25 @@ impl Ui {
             self.status_label
                 .remove_css_class(model::STATUS_INSTALLED_CLASS);
             self.status_label.set_text(&self.busy_text.borrow());
-            self.install_button.set_visible(false);
             self.spinner.set_visible(true);
             self.spinner.start();
+            let show_install_button = self
+                .status
+                .borrow()
+                .as_ref()
+                .map(model::reshade_header)
+                .is_some_and(|header| header.install_button_visible);
+            self.install_button.set_visible(show_install_button);
+            self.install_button.set_sensitive(false);
+            self.install_button.set_label("Installing");
             self.refresh_actions();
             return;
         }
 
         self.spinner.stop();
         self.spinner.set_visible(false);
+        self.install_button.set_sensitive(true);
+        self.install_button.set_label("Install");
 
         let header = self.status.borrow().as_ref().map(model::reshade_header);
         match header {
@@ -472,6 +896,143 @@ impl Ui {
         self.about_action.set_enabled(true);
     }
 
+    fn start_activity(self: &Rc<Self>, name: impl Into<String>, status: ActivityStatus) -> u64 {
+        let id = self.activity.borrow_mut().start(name, status);
+        self.active_task.set(Some(id));
+        self.sync_activity_rows();
+        id
+    }
+
+    fn sync_activity_rows(self: &Rc<Self>) {
+        {
+            let activity = self.activity.borrow();
+            let mut rows = self.activity_rows.borrow_mut();
+            for task in activity.tasks() {
+                if let Some(row) = rows.iter().find(|row| row.id == task.id) {
+                    row.update(task);
+                } else {
+                    let row = ActivityRowWidgets::new(task);
+                    self.activity_list_box.append(&row.card);
+                    rows.push(row);
+                }
+            }
+            self.activity_stack
+                .set_visible_child_name(if activity.tasks().is_empty() {
+                    "empty"
+                } else {
+                    "list"
+                });
+        }
+        self.update_activity_indicators();
+        self.update_pulse_source();
+    }
+
+    fn update_activity_indicators(&self) {
+        let activity = self.activity.borrow();
+        let state = activity.overall_indicator();
+        self.header_indicator.set_state(state);
+        self.sidebar_indicator.set_state(state);
+        self.activity_overview_label
+            .set_text(&model::activity_overview_text(&activity));
+    }
+
+    fn apply_progress_event(self: &Rc<Self>, event: ProgressEvent) {
+        if !self
+            .activity
+            .borrow_mut()
+            .apply_progress(event.task_id, event.progress)
+        {
+            return;
+        }
+        {
+            let activity = self.activity.borrow();
+            if let Some(task) = activity.task(event.task_id)
+                && let Some(row) = self
+                    .activity_rows
+                    .borrow()
+                    .iter()
+                    .find(|row| row.id == task.id)
+            {
+                row.update(task);
+            }
+        }
+        self.update_activity_indicators();
+        self.update_pulse_source();
+    }
+
+    fn start_progress_polling(self: &Rc<Self>, receiver: mpsc::Receiver<ProgressEvent>) {
+        if let Some(source_id) = self.progress_source.borrow_mut().take() {
+            source_id.remove();
+        }
+        let weak = Rc::downgrade(self);
+        let source_id = glib::timeout_add_local(Duration::from_millis(50), move || {
+            let mut disconnected = false;
+            loop {
+                match receiver.try_recv() {
+                    Ok(event) => {
+                        if let Some(ui) = weak.upgrade() {
+                            ui.apply_progress_event(event);
+                        }
+                    }
+                    Err(mpsc::TryRecvError::Empty) => break,
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        disconnected = true;
+                        break;
+                    }
+                }
+            }
+            if disconnected {
+                if let Some(ui) = weak.upgrade() {
+                    ui.progress_source.borrow_mut().take();
+                }
+                glib::ControlFlow::Break
+            } else {
+                glib::ControlFlow::Continue
+            }
+        });
+        *self.progress_source.borrow_mut() = Some(source_id);
+    }
+
+    fn update_pulse_source(self: &Rc<Self>) {
+        let needs_pulse = self
+            .activity_rows
+            .borrow()
+            .iter()
+            .any(|row| row.indeterminate.get());
+        if !needs_pulse {
+            if let Some(source_id) = self.pulse_source.borrow_mut().take() {
+                source_id.remove();
+            }
+            return;
+        }
+        if self.pulse_source.borrow().is_some() {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        let source_id = glib::timeout_add_local(Duration::from_millis(100), move || {
+            let Some(ui) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            let mut any = false;
+            {
+                let rows = ui.activity_rows.borrow();
+                for row in rows.iter() {
+                    if row.indeterminate.get() {
+                        row.progress_bar.pulse();
+                        any = true;
+                    }
+                }
+            }
+            if any {
+                glib::ControlFlow::Continue
+            } else {
+                ui.pulse_source.borrow_mut().take();
+                glib::ControlFlow::Break
+            }
+        });
+        *self.pulse_source.borrow_mut() = Some(source_id);
+    }
+
     fn confirm_download_install(self: &Rc<Self>) {
         if self.busy.get() || self.session.borrow().is_none() {
             return;
@@ -496,12 +1057,33 @@ impl Ui {
     }
 
     fn start_download_install(self: &Rc<Self>) {
-        self.spawn_worker(model::installing_status_text(), |session| {
-            OperationResult::Installed(session.install_reshade_downloaded(None))
+        if self.busy.get() || self.session.borrow().is_none() {
+            return;
+        }
+        let task_id = self.start_activity(
+            model::download_task_name(),
+            ActivityStatus::Downloading {
+                downloaded: 0,
+                total: None,
+            },
+        );
+        let (sender, receiver) = mpsc::channel();
+        let reporter = ProgressReporter { task_id, sender };
+        self.start_progress_polling(receiver);
+        self.spawn_worker(model::installing_status_text(), move |session| {
+            OperationResult::Installed(
+                session.install_reshade_downloaded_with_progress(None, |progress| {
+                    reporter.report(progress)
+                }),
+            )
         });
     }
 
     fn start_local_install(self: &Rc<Self>, payload: PathBuf, hlsl_compiler: Option<PathBuf>) {
+        if self.busy.get() || self.session.borrow().is_none() {
+            return;
+        }
+        self.start_activity(model::local_install_task_name(), ActivityStatus::Installing);
         self.spawn_worker(model::installing_status_text(), move |session| {
             OperationResult::Installed(session.install_reshade(&payload, hlsl_compiler.as_deref()))
         });
@@ -543,6 +1125,10 @@ impl Ui {
     }
 
     fn start_uninstall(self: &Rc<Self>) {
+        if self.busy.get() || self.session.borrow().is_none() {
+            return;
+        }
+        self.start_activity(model::uninstall_task_name(), ActivityStatus::Uninstalling);
         self.spawn_worker(model::uninstalling_status_text(), |session| {
             OperationResult::Uninstalled(session.uninstall_reshade())
         });
@@ -601,6 +1187,39 @@ impl Ui {
                 self.show_session_error("Could not inspect ReShade status", &error);
             }
         }
+        if let Some(source_id) = self.progress_source.borrow_mut().take() {
+            source_id.remove();
+        }
+        if let Some(task_id) = self.active_task.take() {
+            let mut activity = self.activity.borrow_mut();
+            match &result {
+                OperationResult::Installed(Ok(outcome)) => {
+                    let message = if outcome.mutated() {
+                        "ReShade installed"
+                    } else {
+                        "Already up to date"
+                    };
+                    activity.complete(task_id, message);
+                }
+                OperationResult::Installed(Err(error)) => {
+                    activity.fail(task_id, error.to_string());
+                }
+                OperationResult::Uninstalled(Ok(outcome)) => {
+                    let message = if !outcome.was_installed {
+                        "ReShade was not installed"
+                    } else if outcome.mutated() {
+                        "ReShade uninstalled"
+                    } else {
+                        "No changes"
+                    };
+                    activity.complete(task_id, message);
+                }
+                OperationResult::Uninstalled(Err(error)) => {
+                    activity.fail(task_id, error.to_string());
+                }
+            }
+        }
+        self.sync_activity_rows();
         self.update_reshade_header();
 
         match result {

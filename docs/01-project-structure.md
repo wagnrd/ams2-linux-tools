@@ -1,12 +1,13 @@
 # 01 — Project Structure
 
 - Status: **Phase 2 core + CLI + initial GUI shell landed, including pinned ReShade
-  auto-download (2026-12-25)** — `core` implements the ReShade installer, pinned
-  verified download, the `Session` facade and status inspection (67 unit tests); `cli/`
-  is the headless frontend over `core` (12 unit tests); `gui/` is a real
-  GTK4/libadwaita mod-manager-style shell over `core` with placeholder preset rows
-  (6 unit tests, D11); layout per D1/D3/D4/D8/D9/D10/D11. Update this file in the same
-  commit that changes the layout — rule I1.
+  auto-download and the GUI activity sidebar (2026-12-25)** — `core` implements the
+  ReShade installer, pinned verified download with progress callbacks, the `Session`
+  facade and status inspection (69 unit tests); `cli/` is the headless frontend over
+  `core` (12 unit tests); `gui/` is a real GTK4/libadwaita mod-manager-style shell over
+  `core` with placeholder preset rows and the download/install activity sidebar
+  (8 unit tests, D11/D12); layout per D1/D3/D4/D8/D9/D10/D11/D12. Update this file in
+  the same commit that changes the layout — rule I1.
 
 ## Current layout (2026-12-25, Phase 2 core + CLI + initial GUI)
 
@@ -30,10 +31,10 @@ ams2-tools/
 │       ├── steam.rs           # Steam roots, libraryfolders.vdf, appmanifest_*.acf
 │       ├── game.rs            # Ams2Install locator: Steam → library → exe → prefix
 │       ├── state.rs           # state.json schema, safe paths, atomic persistence
-│       ├── session.rs         # Session facade used by CLI + GUI (D9)
+│       ├── session.rs         # Session facade + InstallProgress used by CLI/GUI (D9/D12)
 │       └── reshade/
 │           ├── mod.rs         # module re-exports
-│           ├── download.rs    # pinned ReShade 6.9.1 HTTPS download + SHA-256 check (D8)
+│           ├── download.rs    # pinned ReShade 6.9.1 HTTPS download + SHA-256 + progress (D8/D12)
 │           ├── payload.rs     # DllPayload: ReShade setup .exe / DLL validation
 │           ├── config.rs      # ReShade.ini seed + shader dir names (incl. root)
 │           ├── status.rs      # read-only: managed-file health, shader dirs, unmanaged targets
@@ -48,8 +49,8 @@ ams2-tools/
 │   ├── Cargo.toml             # core + pinned gtk4 "=0.11.5" / libadwaita "=0.9.2"
 │   └── src/
 │       ├── main.rs            # GTK entry point (app::run)
-│       ├── app.rs             # widgets, dialogs, file chooser, worker marshalling
-│       └── model.rs           # pure presentation helpers + placeholder presets (tests)
+│       ├── app.rs             # widgets, dialogs, activity sidebar, worker/progress marshalling
+│       └── model.rs           # pure presentation helpers, activity model, presets (tests)
 └── docs/
     ├── README.md              # docs index + reading order
     ├── 00-vision.md           # goals, vision, non-goals, roadmap
@@ -88,9 +89,11 @@ exact gtk-rs pins live in `gui/Cargo.toml` per D1/D6/D11.
   pinned ReShade 6.9.1 setup executable over HTTPS (`ureq` + `rustls`/`ring` + static
   Mozilla roots) into memory, enforcing HTTPS-only, limited redirects, connect/read/
   global timeouts, a 64 MiB size cap, and the pinned setup SHA-256 before any parsing or
-  install. Constants (`RESHADE_VERSION`, `RESHADE_SETUP_URL`, `RESHADE_SETUP_SHA256`,
-  `RESHADE_LICENSE`) are re-exported for frontend notices. Transport is injectable for
-  offline unit tests; explicit local payloads never call this module.
+  install. `fetch_pinned_setup_with_progress()` additionally reports
+  `DownloadProgress { downloaded, total }` per received chunk (D12). Constants
+  (`RESHADE_VERSION`, `RESHADE_SETUP_URL`, `RESHADE_SETUP_SHA256`, `RESHADE_LICENSE`)
+  are re-exported for frontend notices. Transport is injectable for offline unit tests;
+  explicit local payloads never call this module.
 - **`reshade::payload`** — `DllPayload` validates a PE DLL and checks its architecture
   against the game executable. Accepts a ReShade setup `.exe` or standalone DLL as a
   path or in-memory bytes (extracts `ReShade64.dll`/`ReShade32.dll` from the appended
@@ -112,8 +115,11 @@ exact gtk-rs pins live in `gui/Cargo.toml` per D1/D6/D11.
   and `$XDG_STATE_HOME`), `discover_in(home, xdg_state_home)` for deterministic tests,
   `game()`, `state_path()`, `history()`, `status()`, `install_reshade(payload_path,
   hlsl_compiler_path)` (explicit local payload, no network), `install_reshade_downloaded(
-  hlsl_compiler_path)` (D8 pinned download path), `uninstall_reshade()`. Wraps payload
-  validation + state + core ReShade logic; no frontend duplicates this sequence.
+  hlsl_compiler_path)` (D8 pinned download path), `uninstall_reshade()`.
+  `InstallProgress::{Downloading, Installing}` and
+  `install_reshade_downloaded_with_progress()` expose download/install phase progress
+  (D12). Wraps payload validation + state + core ReShade logic; no frontend duplicates
+  this sequence.
 - **`state.rs`** — versioned state document (`STATE_VERSION = 1`) stored at
   `$XDG_STATE_HOME/ams2-tools/state.json` (absolute path only) or fallback
   `$HOME/.local/state/ams2-tools/state.json`. Records per-game `game_root` (canonical
@@ -176,7 +182,7 @@ script crates and require `pkg-config` plus GTK4 >= 4.10 and libadwaita >= 1.5 d
 libraries (or the GNOME SDK in Flatpak); `gtk4` 0.11.5 sets the workspace MSRV to 1.92.
 Runtime GUI code makes no network calls of its own (D9).
 
-## GUI (`gui/`, initial shell landed 2026-12-25 — D1/D4/D9/D10/D11)
+## GUI (`gui/`, initial shell landed 2026-12-25 — D1/D4/D9/D10/D11/D12)
 
 Package `ams2-tools-gui`, binary **`ams2-tools-gui`**; provisional app id
 `io.github.wagnrd.Ams2Tools`. Per D10 the GUI is the complete frontend for current
@@ -192,7 +198,8 @@ domain logic:
   (`error` class) `ReShade is not installed` + suggested `Install` button beside the
   group title; installed → green (`success` class) `Installed version 6.9.1` (pinned
   `RESHADE_VERSION`, see oddity 13) and the Install button is hidden. While busy, a
-  spinner/busy text replaces the status and actions are disabled.
+  spinner/busy text appears, actions are disabled, and the Install button stays visible
+  but insensitive with label `Installing` (D12).
 - **Actions/menu (all CLI operations reachable):**
   - initial `Install` / menu `Download and Install ReShade…` → confirmation dialog
     showing the P5 notice (version/URL/license/checksum from `RESHADE_*`), then
@@ -210,12 +217,22 @@ domain logic:
   - Mutations run off the GTK main thread via `gio::spawn_blocking`, results delivered
     with `glib::MainContext::spawn_local`; structured `InstallOutcome`/`UninstallOutcome`
     and errors are shown in `AdwAlertDialog` summaries from `model.rs`.
+- **Activity sidebar (D12):** a flat header `GtkToggleButton` on the left of the main
+  `AdwHeaderBar` shows the shared `ProgressIndicator` (cairo blue-pie fill, spinner,
+  idle/down arrow, done/error icons). Clicking it opens an `AdwOverlaySplitView`
+  sidebar (start position, collapsed overlay mode) with its own header bar, an overview
+  card using the same overall indicator, and one `.card` row per download/install.
+  `ActivityList` in `model.rs` is the pure, unit-tested state; download bytes arrive via
+  `Session::install_reshade_downloaded_with_progress()` → `std::sync::mpsc` → 50 ms
+  `glib` timeout poll. Indeterminate work pulses a `GtkProgressBar`; completed/failed
+  rows show check/error indicators. Late progress events cannot overwrite final state.
 - **Placeholder presets:** three hardcoded example rows (`Cinematic.ini`, `Natural.ini`,
   `Vibrant.ini`) with exclusive `GtkCheckButton` radios and one visual `Active` badge;
   `PresetList` selection is in-memory only and touches no files or `core` state (D11).
-- **Presentation split:** `app.rs` = widgets/dialogs/worker marshalling;
-  `model.rs` = pure header/notice/summary/row/preset helpers with 6 unit tests (no GTK
-  dependency). No custom CSS: uses libadwaita `.error`/`.success`/`.accent` styles.
+- **Presentation split:** `app.rs` = widgets/dialogs/worker & progress marshalling;
+  `model.rs` = pure header/notice/summary/row/activity/preset helpers with 8 unit tests
+  (no GTK dependency). No custom CSS: uses libadwaita `.error`/`.success`/`.accent`
+  styles plus the custom cairo pie indicator required for circular progress.
 - **Not yet implemented (Phase 3+):** real preset/shader list + add/remove/edit/activate
   (must land in `core` with its inverse first, then replace placeholder rows), mod
   management, ReShade.ini fine editing, conflict-resolution wizard, Flatpak packaging

@@ -9,6 +9,7 @@
 //! before calling [`fetch_pinned_setup`], and an explicit `--payload` never
 //! reaches this module (P5).
 
+use std::io::Read;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,12 +36,32 @@ const READ_TIMEOUT: Duration = Duration::from_secs(30);
 const GLOBAL_TIMEOUT: Duration = Duration::from_secs(120);
 const MAX_REDIRECTS: u32 = 5;
 
+/// Snapshot of pinned setup-download progress reported to callers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DownloadProgress {
+    /// Body bytes received so far.
+    pub downloaded: u64,
+    /// Expected body size from `Content-Length`, when the server sends one.
+    pub total: Option<u64>,
+}
+
 /// Download the pinned ReShade setup executable and verify its checksum.
 ///
 /// Returns raw setup-exe bytes in memory; no game-dir or state mutation happens
 /// here. Any transport, HTTP, size or checksum failure is [`Error::Download`].
 pub fn fetch_pinned_setup() -> Result<Vec<u8>> {
-    fetch_pinned_setup_with(|url| http_get_limited(url, MAX_SETUP_BYTES))
+    fetch_pinned_setup_with_progress(|_| {})
+}
+
+/// Like [`fetch_pinned_setup`], reporting download progress to `on_progress`.
+///
+/// `on_progress` is invoked once with zero bytes before reading starts and
+/// after each received chunk; it runs on the caller's thread.
+pub fn fetch_pinned_setup_with_progress<F>(mut on_progress: F) -> Result<Vec<u8>>
+where
+    F: FnMut(DownloadProgress),
+{
+    fetch_pinned_setup_with(|url| http_get_limited(url, MAX_SETUP_BYTES, &mut on_progress))
 }
 
 /// Testable core of [`fetch_pinned_setup`]: validates the URL scheme, invokes
@@ -88,7 +109,10 @@ where
     Ok(bytes)
 }
 
-fn http_get_limited(url: &str, max_bytes: usize) -> Result<Vec<u8>> {
+fn http_get_limited<F>(url: &str, max_bytes: usize, on_progress: &mut F) -> Result<Vec<u8>>
+where
+    F: FnMut(DownloadProgress),
+{
     // rustls 0.23.48 deprecates ring's `default_provider` (it has no
     // post-quantum key exchange). We keep ring deliberately: aws-lc-rs needs
     // cmake/native build tooling that complicates Flatpak builds, while the
@@ -122,23 +146,64 @@ fn http_get_limited(url: &str, max_bytes: usize) -> Result<Vec<u8>> {
             "download from {url} returned HTTP {status}"
         )));
     }
-    if let Some(value) = response.headers().get("content-length")
-        && let Some(length) = value
-            .to_str()
-            .ok()
-            .and_then(|text| text.trim().parse::<u64>().ok())
+    let total = response
+        .headers()
+        .get("content-length")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|text| text.trim().parse::<u64>().ok());
+    if let Some(length) = total
         && length > max_bytes as u64
     {
         return Err(Error::Download(format!(
             "download from {url} reports {length} bytes, above the {max_bytes} byte limit"
         )));
     }
-    response
+    let mut reader = response
         .body_mut()
         .with_config()
         .limit(max_bytes as u64)
-        .read_to_vec()
+        .reader();
+    read_body_with_progress(&mut reader, max_bytes, total, on_progress)
         .map_err(|error| Error::Download(format!("failed to read download from {url}: {error}")))
+}
+
+/// Read a response body in chunks, enforcing `max_bytes` and reporting progress.
+///
+/// Kept separate from the `ureq` response so chunked/limit behavior is
+/// unit-tested offline with an in-memory reader.
+fn read_body_with_progress<R, F>(
+    reader: &mut R,
+    max_bytes: usize,
+    total: Option<u64>,
+    on_progress: &mut F,
+) -> std::io::Result<Vec<u8>>
+where
+    R: Read,
+    F: FnMut(DownloadProgress),
+{
+    on_progress(DownloadProgress {
+        downloaded: 0,
+        total,
+    });
+    let mut bytes = Vec::new();
+    let mut chunk = [0u8; 64 * 1024];
+    loop {
+        let read = reader.read(&mut chunk)?;
+        if read == 0 {
+            break;
+        }
+        if bytes.len().saturating_add(read) > max_bytes {
+            return Err(std::io::Error::other(format!(
+                "download is above the {max_bytes} byte limit"
+            )));
+        }
+        bytes.extend_from_slice(&chunk[..read]);
+        on_progress(DownloadProgress {
+            downloaded: bytes.len() as u64,
+            total,
+        });
+    }
+    Ok(bytes)
 }
 
 #[cfg(test)]
@@ -232,5 +297,55 @@ mod tests {
         .unwrap_err();
         assert_eq!(requested.as_deref(), Some(RESHADE_SETUP_URL));
         assert!(matches!(error, Error::Download(_)));
+    }
+
+    #[test]
+    fn read_body_reports_total_and_monotonic_chunk_progress() {
+        let payload = vec![0x5Au8; 128 * 1024 + 17];
+        let mut reader = std::io::Cursor::new(payload.clone());
+        let mut events = Vec::new();
+        let bytes = read_body_with_progress(
+            &mut reader,
+            MAX_SETUP_BYTES,
+            Some(payload.len() as u64),
+            &mut |progress| events.push(progress),
+        )
+        .unwrap();
+
+        assert_eq!(bytes, payload);
+        assert_eq!(
+            events.first(),
+            Some(&DownloadProgress {
+                downloaded: 0,
+                total: Some(payload.len() as u64),
+            })
+        );
+        let last = events.last().unwrap();
+        assert_eq!(last.downloaded, payload.len() as u64);
+        assert_eq!(last.total, Some(payload.len() as u64));
+        assert!(
+            events
+                .windows(2)
+                .all(|pair| pair[0].downloaded <= pair[1].downloaded)
+        );
+        assert!(events.len() >= 2, "expected per-chunk progress events");
+    }
+
+    #[test]
+    fn read_body_handles_unknown_total_and_rejects_oversized_body() {
+        let payload = b"streamed setup bytes";
+        let mut reader = std::io::Cursor::new(payload);
+        let mut totals = Vec::new();
+        read_body_with_progress(&mut reader, MAX_SETUP_BYTES, None, &mut |progress| {
+            totals.push((progress.downloaded, progress.total));
+        })
+        .unwrap();
+        assert_eq!(totals.first(), Some(&(0, None)));
+        assert_eq!(totals.last(), Some(&(payload.len() as u64, None)));
+
+        let oversized = vec![0u8; 64];
+        let mut reader = std::io::Cursor::new(oversized);
+        let error = read_body_with_progress(&mut reader, 32, Some(32), &mut |_| {}).unwrap_err();
+        assert!(error.to_string().contains("above the 32 byte limit"));
     }
 }

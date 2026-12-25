@@ -1,6 +1,6 @@
 # 05 — ReShade Parity vs. LeShade (gaps & intentional omissions)
 
-- Status: **living inventory** (created 2026-12-25; D8 auto-download and initial GUI rows updated 2026-12-25). Scope: what our ReShade feature
+- Status: **living inventory** (created 2026-12-25; D8 auto-download, initial GUI rows and GUI activity sidebar updated 2026-12-25). Scope: what our ReShade feature
   deliberately does not do yet compared with LeShade's installer, and why. Decisions
   are recorded in `04-open-decisions.md`; invariants in `02-invariants.md`; domain
   facts in `03-domain-notes.md`.
@@ -26,8 +26,8 @@ changing the code.
 | Lutris/Heroic prefixes, custom game directories, multi-game profiles (LeShade supports any game) | **Deferred (R3 / Phase 3+)** | Phase 2 targets Steam AMS2 only (`03-domain-notes.md` R3 covers other launcher/prefix layouts). The `Session`/state design is extensible to more games later, but no multi-game UI/CLI exists yet. |
 | Game-update detection, version tracking, automatic repair/notifications | **Deferred** | Steam updates can clobber injected files (trap 1). Re-running install (CLI command or GUI menu) repairs missing managed files and status reports missing/modified health, but there is no game-version watcher or update notification yet. State schema v1 does not record the installed payload version, so the GUI's green `Installed version …` label uses the pinned `RESHADE_VERSION` (D11/oddity 13). |
 | Backup copies of the previously managed ReShade binary bytes | **Not needed for P1 safety** | Only our own unmodified managed files are upgraded (hash checked); state history records before/after SHA-256 hashes and the old payload can be re-obtained. Full binary rollback backups may be added later if user demand requires offline downgrade. |
-| Initial GUI shell for existing ReShade operations (D11) | **Implemented 2026-12-25** | `gui/` is a GTK4/libadwaita mod-manager-style shell over `core::Session`: startup red/green ReShade header with Install button that hides once installed, P5 confirm + background install/uninstall/local-file+HLSL chooser, details/refresh/about menu, and three placeholder preset rows with exclusive radios. No domain logic in the GUI. Preset/shader management remains deferred above. |
+| Initial GUI shell for existing ReShade operations (D11/D12) | **Implemented 2026-12-25** | `gui/` is a GTK4/libadwaita mod-manager-style shell over `core::Session`: startup red/green ReShade header with Install button that hides once installed (busy installs keep it visible but insensitive, labeled `Installing`), P5 confirm + background install/uninstall/local-file+HLSL chooser, details/refresh/about menu, three placeholder preset rows with exclusive radios, and a GNOME-style activity sidebar with a header progress button + per-download/install cards. No domain logic in the GUI. Preset/shader management remains deferred above. |
 | Flatpak packaging and standalone GUI distribution | **Planned later (Phase 4, D4/D9)** | `gui/` runs as a workspace binary today (`cargo run -p ams2-tools-gui`); the Flatpak manifest/appdata/icon, network permission (`--share=network` for D8), and final app-id live in the packaging phase. |
 
 See `01-project-structure.md` for module/CLI/GUI layout and `04-open-decisions.md`
-D7/D8/D9/D10/D11 for the binding decisions behind each row.
+D7/D8/D9/D10/D11/D12 for the binding decisions behind each row.

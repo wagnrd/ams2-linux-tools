@@ -18,5 +18,5 @@ pub mod vdf;
 
 pub use error::{Error, Result};
 pub use game::{AMS2_APP_ID, Ams2Install, locate};
-pub use session::Session;
+pub use session::{InstallProgress, Session};
 pub use state::{Installation, ManagedFile, ManagedRole, ReshadeInstallation, StateStore};

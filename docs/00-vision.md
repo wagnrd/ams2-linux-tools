@@ -59,6 +59,7 @@ work, what its mod formats are, and how ReShade attaches to it.
 | Frontend layering: `core::Session` facade, independent thin CLI/GUI wrappers, hand-written CLI parser, reversibility rule P6 | `04-open-decisions.md` D9 |
 | Frontend coverage: GUI has all functionality; CLI covers basic install/uninstall/check/etc.; fine editing and multi-step processes are GUI-only; CLI-complex features must be flagged to the owner, who decides | `04-open-decisions.md` D10 |
 | Initial GUI shell (GTK4/libadwaita over `core::Session`, startup ReShade status, install/uninstall flows, placeholder presets) and pinned GUI deps | `04-open-decisions.md` D11 |
+| GUI activity sidebar: header progress button, sliding left sidebar, per-download/install cards and progress callbacks | `04-open-decisions.md` D12 |
 | Safety invariants bind all future code | `02-invariants.md` |
 
 ## Roadmap (sketch — evolves in `04-open-decisions.md`)
@@ -71,15 +72,17 @@ work, what its mod formats are, and how ReShade attaches to it.
   `03-domain-notes.md`; R3/R4 still open. D1–D8 recorded 2026-12-24 (D8 payload
   acquisition decided 2026-12-25).
 - **Phase 2 — first tool: ReShade installer, core-first** (D2, decided 2026-12-24):
-  **core + CLI + initial GUI shell landed, including pinned ReShade auto-download,
-  2026-12-25** — `core` implements discovery, pinned download + payload extraction,
-  state, transactional install/uninstall, status inspection, `Session` facade + 67 unit
-  tests; `cli/` provides the headless `ams2-tools` wrapper (12 unit tests, D9); `gui/`
-  is now a real GTK4/libadwaita mod-manager-style shell over `core::Session` (6 unit
-  tests, D11) covering startup status, install (auto-download/local payload + HLSL
-  compiler), uninstall, details/refresh and placeholder preset rows. Remaining: real
-  in-game verification under Proton; optional `d3dcompiler_47.dll` acquisition (D8 piece
-  still open); LeShade parity gaps tracked in `05-reshade-parity.md`.
+  **core + CLI + initial GUI shell landed, including pinned ReShade auto-download and
+  the GUI activity sidebar, 2026-12-25** — `core` implements discovery, pinned download
+  + payload extraction with progress callbacks, state, transactional
+  install/uninstall, status inspection, `Session` facade + 69 unit tests; `cli/` provides
+  the headless `ams2-tools` wrapper (12 unit tests, D9); `gui/` is a real
+  GTK4/libadwaita mod-manager-style shell over `core::Session` (8 unit tests, D11/D12)
+  covering startup status, install (auto-download/local payload + HLSL compiler),
+  uninstall, details/refresh, placeholder preset rows and the download/install activity
+  sidebar. Remaining: real in-game verification under Proton; optional
+  `d3dcompiler_47.dll` acquisition (D8 piece still open); LeShade parity gaps tracked in
+  `05-reshade-parity.md`.
 - **Phase 3 — mod manager + full unified GUI** (reuses core safety machinery and
   `core::Session`; GUI calls the same core API as CLI): initial shell landed 2026-12-25
   (D11). Still to come: core-first real ReShade preset/shader management (add/remove/

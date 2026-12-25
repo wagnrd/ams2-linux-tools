@@ -19,8 +19,8 @@ pub mod status;
 
 pub use config::{DEFAULT_INI, RESHADE_INI_NAME, SHADER_DIR, SHADER_ROOT_DIR, TEXTURE_DIR};
 pub use download::{
-    MAX_SETUP_BYTES, RESHADE_LICENSE, RESHADE_SETUP_SHA256, RESHADE_SETUP_URL, RESHADE_VERSION,
-    fetch_pinned_setup,
+    DownloadProgress, MAX_SETUP_BYTES, RESHADE_LICENSE, RESHADE_SETUP_SHA256, RESHADE_SETUP_URL,
+    RESHADE_VERSION, fetch_pinned_setup, fetch_pinned_setup_with_progress,
 };
 pub use install::{
     ChangeKind, FileChange, HLSL_COMPILER_NAME, InstallOutcome, PROXY_DLL_NAME, UninstallOutcome,

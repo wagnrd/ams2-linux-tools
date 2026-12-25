@@ -4,17 +4,19 @@ Tools for **Automobilista 2 on Linux**: a ReShade installer plus a mod-manager-s
 GUI, in the spirit of [AMS2CM](https://github.com/OpenSimTools/AMS2CM) and
 [LeShade](https://github.com/Ishidawg/LeShade).
 
-**Status: Phase 2 core + CLI + initial GUI shell landed, including pinned ReShade
-auto-download (2026-12-25).** `core` implements the ReShade installer end to end —
-Steam/AMS2 discovery, pinned checksum-verified ReShade 6.9.1 download when no local
-payload is given, ReShade setup-exe payload extraction (no Wine), versioned state,
-transactional install/uninstall, status inspection, and the `Session` facade (67 unit
-tests). `cli/` provides the headless `ams2-tools` binary over `core` (12 unit tests).
-`gui/` is a GTK4/libadwaita mod-manager-style shell over `core::Session` (6 unit
-tests): startup ReShade status, install/uninstall/local-payload flows, details, and
-placeholder preset rows with radio selection. Real ReShade preset/shader management and
-the full mod manager still follow in Phase 3. The technology stack is decided (Rust +
-GTK4/libadwaita via gtk4-rs, Flatpak-first — decisions D1–D11 in
+**Status: Phase 2 core + CLI + GUI with activity sidebar landed, including pinned
+ReShade auto-download (2026-12-25).** `core` implements the ReShade installer end to
+end — Steam/AMS2 discovery, pinned checksum-verified ReShade 6.9.1 download when no
+local payload is given, ReShade setup-exe payload extraction (no Wine), versioned state,
+transactional install/uninstall, status inspection, the `Session` facade, and
+download/install progress callbacks (69 unit tests). `cli/` provides the headless
+`ams2-tools` binary over `core` (12 unit tests). `gui/` is a GTK4/libadwaita
+mod-manager-style shell over `core::Session` (8 unit tests): startup ReShade status,
+install/uninstall/local-payload flows, details, placeholder preset rows with radio
+selection, and a GNOME-style activity sidebar with a header progress button and
+per-download/install progress cards. Real ReShade preset/shader management and the full
+mod manager still follow in Phase 3. The technology stack is decided (Rust +
+GTK4/libadwaita via gtk4-rs, Flatpak-first — decisions D1–D12 in
 `docs/04-open-decisions.md`); research tasks R1/R2 are largely answered, with real
 in-game ReShade verification still pending — see `docs/03-domain-notes.md`. Remaining
 ReShade gaps vs. LeShade are tracked in `docs/05-reshade-parity.md`. Frontend policy

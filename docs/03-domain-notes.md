@@ -265,11 +265,12 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   Limitation: crates whose build script / proc macro must compile-and-link a host binary
   fail in the sandbox (tried `serde_json`/`sha2`/`crc32fast`, reverted — D6).
 - **Host status (owner-confirmed 2026-12-24; updated 2026-12-25):** flatpak, gcc,
-  rustc/cargo 1.101.0 + rustfmt + clippy are installed on the host. As of the initial
-  GUI (2026-12-25), `cargo test --workspace` passes **85/85** tests on the host gnu
-  target (67 core + 12 CLI + 6 GUI), `cargo clippy --workspace --all-targets -- -D
-  warnings` and `cargo fmt --all -- --check` are clean. (Earlier milestones: 54 core on
-  2026-12-24; 70 total = 59 core + 11 CLI; 79 total = 67 core + 12 CLI after D8.)
+  rustc/cargo 1.101.0 + rustfmt + clippy are installed on the host. As of the GUI
+  activity sidebar (2026-12-25), `cargo test --workspace` passes **89/89** tests on the
+  host gnu target (69 core + 12 CLI + 8 GUI), `cargo clippy --workspace --all-targets
+  -- -D warnings` and `cargo fmt --all -- --check` are clean. (Earlier milestones: 54
+  core on 2026-12-24; 70 total = 59 core + 11 CLI; 79 total = 67 core + 12 CLI after
+  D8; 85 total = 67 core + 12 CLI + 6 GUI with the initial shell.)
   The host has GTK **4.24.2** and libadwaita **1.10.0** **runtime** libraries and
   `gtk4-broadwayd`, but **not** `gtk4-devel`/`libadwaita-devel` dev packages (and sudo
   requires a password). The 2026-12-25 GUI build used a temporary Fedora 45 devel
@@ -314,14 +315,22 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   AMS2 under Proton with ReShade; explicit `--payload` no-network behavior is covered
   structurally + by unit tests, not by packet capture.)
 - **GUI startup smoke (2026-12-25)** `[verified on host]`: built
-  `target/debug/ams2-tools-gui` and launched it under `gtk4-broadwayd :55` with
-  `GDK_BACKEND=broadway` inside a disposable `dbus-run-session`, using the real host
-  AMS2 install and default state path read-only. The process stayed alive until the
-  3-second timeout (`exit 124`) with no panic/Rust error (only portal/Broadway warnings
-  from the headless session). This verifies startup session/status load and window
-  creation only; **no interactive click-through or mutating GUI flow** was performed.
-  Install/uninstall behavior is core-tested and CLI live-verified above; GUI header/
-  preset/summary logic has 6 headless unit tests.
+  `target/debug/ams2-tools-gui` and launched it under `gtk4-broadwayd` with
+  `GDK_BACKEND=broadway`, using the real host AMS2 install and default state path
+  read-only. The process stayed alive until the timeout (`exit 124`) with no
+  panic/Rust error (only portal/Broadway/GLib debug output from the headless session).
+  This verifies startup session/status load and window creation only; **no interactive
+  click-through or mutating GUI flow** was performed. Install/uninstall behavior is
+  core-tested and CLI live-verified above; GUI header/activity/preset/summary logic has
+  8 headless unit tests.
+- **GTK/libadwaita activity-widget facts (2026-12-25):** `[verified against the host
+  libadwaita 1.10 GIR/docs]` `AdwOverlaySplitView` with `collapsed = true` presents its
+  sidebar as an overlay above the content, and `show-sidebar` controls visibility;
+  `sidebar-position = START` puts it on the left. `[verified in code/tests]` GTK4's
+  `GtkProgressBar::pulse()` supplies indeterminate activity without custom CSS, while a
+  small `GtkDrawingArea` draw function supplies the circular blue-pie download fill.
+  `[needs-verification]` whether an inner sidebar `AdwHeaderBar` would otherwise draw
+  duplicate window controls; the GUI disables its start/end title buttons defensively.
 
 ### The agent's sandbox (OpenCode runs as a Flatpak app)
 

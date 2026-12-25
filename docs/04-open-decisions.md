@@ -317,10 +317,11 @@ recorded here.
   - **ReShade header:** first group, title `ReShade`. Not installed → red `error` label
     `ReShade is not installed` + suggested `Install` button; installed → green `success`
     label `Installed version <RESHADE_VERSION>` and the Install button is hidden.
-    Busy operations show a spinner and busy text, hide the button, and disable actions.
-    Because state schema v1 records `payload_source`/`payload_sha256` but no payload
-    version, the label uses core's pinned `RESHADE_VERSION` (accurate for the D8
-    auto-download; a limitation for arbitrary local payloads — see parity/oddity).
+    Busy operations show a spinner and busy text, and disable actions; the Install
+    button's busy appearance was later refined by D12 (visible but insensitive, labeled
+    `Installing`). Because state schema v1 records `payload_source`/`payload_sha256` but
+    no payload version, the label uses core's pinned `RESHADE_VERSION` (accurate for the
+    D8 auto-download; a limitation for arbitrary local payloads — see parity/oddity).
   - **CLI parity in the GUI (D10):** first `Install` press shows the P5 notice
     (version/URL/license/SHA-256, `RESHADE_*` constants) in a confirmation dialog before
     calling `Session::install_reshade_downloaded` (auto-download when no local payload).
@@ -345,3 +346,56 @@ recorded here.
   rows + add/remove/edit/activate); state records payload version (show real version);
   owner wants layout/feature changes; Flatpak packaging (D4) replaces the provisional
   app-id/build setup.
+
+## D12 — GUI activity sidebar, progress indicators & busy install button — **decided** (2026-12-25)
+
+- Context: the owner asked for a GNOME-style activity surface: a header-bar button on
+  the left showing overall download/install progress, opening a sliding left sidebar
+  with one card per download/install and detailed progress bars; the ReShade section
+  header's `Install` button must become non-interactive and read `Installing` while its
+  operation runs.
+- Decision:
+  - **Activity model stays pure and tested.** `gui/src/model.rs` gains
+    `ActivityList`/`ActivityTask`/`ActivityStatus`/`IndicatorState`, task-name helpers,
+    byte formatting, `overall_indicator()` and `activity_overview_text()`. It aggregates
+    only *active* tasks: measurable sized downloads contribute to one overall blue-pie
+    fraction; installs/uninstalls without measurable progress contribute a loading
+    spinner; no active tasks means the idle down-arrow state. Late progress events for
+    completed/failed tasks are ignored so worker messages cannot overwrite final state.
+  - **Core exposes progress callbacks, no new dependencies.**
+    `core::reshade::download::DownloadProgress` +
+    `fetch_pinned_setup_with_progress()` report bytes downloaded/total while reading the
+    pinned setup in 64 KiB chunks (still enforcing the size cap and SHA-256 pin);
+    `core::InstallProgress::{Downloading, Installing}` and
+    `Session::install_reshade_downloaded_with_progress()` wrap that phase transition.
+    Callbacks run synchronously on the caller's thread; the GUI marshals them through an
+    `std::sync::mpsc` channel + a 50 ms `glib::timeout_add_local` poll. The plain
+    `install_reshade_downloaded()` API remains for the CLI.
+  - **Header button + sidebar use one indicator widget.** `ProgressIndicator` is a
+    `gtk::Stack` of a custom cairo DrawingArea (GNOME-blue pie fill), `GtkSpinner` and an
+    icon (`go-down-symbolic` idle, `object-select-symbolic` done,
+    `dialog-error-symbolic` failed). The header `GtkToggleButton` (flat, accessible
+    label) shows the overall state; the sidebar overview card shows the same state; each
+    activity row card reuses the per-task state plus a detailed `GtkProgressBar`
+    (fraction for sized downloads, pulsing while indeterminate, full/empty when
+    done/failed).
+  - **Sidebar is an `AdwOverlaySplitView`.** `sidebar_position = START`,
+    `collapsed = true` (so the sidebar slides in as an overlay, like GNOME Calendar's
+    left pane), min/max width 320/420 px, show/hide gestures enabled. The header
+    toggle button and `show-sidebar` notify are kept in sync; the sidebar has its own
+    `AdwHeaderBar` with title buttons disabled and a close button. No custom CSS:
+    libadwaita `.card`/`.heading`/`.caption`/`.dim-label`/`.error`/`.success`/`.accent`
+    classes only.
+  - **Busy ReShade header.** During a mutation the section spinner/busy text remains and
+    the Install button stays visible but **insensitive with label `Installing`** (this
+    supersedes D11's "hide the button while busy" for the install/download path); menu
+    actions stay disabled. Uninstall still hides the Install button because the
+    recorded status is installed.
+- Rationale: gives the requested GNOME-style progress/activity UX without moving any
+  domain logic out of `core` (D9/D10), keeps the activity state headless-tested, and
+  reuses libadwaita widgets/classes instead of custom CSS.
+- Consequences: future operations that gain measurable progress should report through the
+  same `core` callback pattern and `ActivityList`; the sidebar currently retains
+  completed/failed rows for the lifetime of the process (no persistence yet).
+- Revisit trigger: owner wants the sidebar to push content instead of overlaying, needs
+  persistent activity history, or future operations expose different progress semantics.

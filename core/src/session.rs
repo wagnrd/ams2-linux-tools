@@ -10,8 +10,19 @@ use std::path::{Path, PathBuf};
 use crate::error::{Error, Result};
 use crate::game::{self, Ams2Install};
 use crate::reshade::status::{self, ReShadeStatus};
-use crate::reshade::{self, DllPayload, InstallOutcome, UninstallOutcome, download};
+use crate::reshade::{
+    self, DllPayload, DownloadProgress, InstallOutcome, UninstallOutcome, download,
+};
 use crate::state::{self, HistoryEntry, StateStore};
+
+/// Progress events reported by the pinned ReShade download-and-install flow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstallProgress {
+    /// The setup executable is being downloaded.
+    Downloading(DownloadProgress),
+    /// The downloaded setup is being verified, extracted and installed.
+    Installing,
+}
 
 /// A discovered AMS2 installation together with its opened persistent state.
 ///
@@ -94,7 +105,23 @@ impl Session {
         &mut self,
         hlsl_compiler_path: Option<&Path>,
     ) -> Result<InstallOutcome> {
-        let bytes = download::fetch_pinned_setup()?;
+        self.install_reshade_downloaded_with_progress(hlsl_compiler_path, |_| {})
+    }
+
+    /// Like [`Session::install_reshade_downloaded`], reporting download and
+    /// installation phase progress to `on_progress` on the calling thread.
+    pub fn install_reshade_downloaded_with_progress<F>(
+        &mut self,
+        hlsl_compiler_path: Option<&Path>,
+        mut on_progress: F,
+    ) -> Result<InstallOutcome>
+    where
+        F: FnMut(InstallProgress),
+    {
+        let bytes = download::fetch_pinned_setup_with_progress(|progress| {
+            on_progress(InstallProgress::Downloading(progress));
+        })?;
+        on_progress(InstallProgress::Installing);
         self.install_reshade_from_downloaded_bytes(bytes, hlsl_compiler_path)
     }
 

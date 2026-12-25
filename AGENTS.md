@@ -11,19 +11,20 @@ Studios sim racer) **on Linux**: currently a ReShade installer and an initial
 mod-manager-style GUI, with full mod/preset management planned, in the spirit of
 [AMS2CM][ams2cm] and [LeShade][leshade].
 
-**Current phase: Phase 2 core + CLI + initial GUI shell landed, including pinned
+**Current phase: Phase 2 core + CLI + GUI with activity sidebar landed, including pinned
 ReShade auto-download (2026-12-25).** `core` implements the ReShade installer
 (Steam/AMS2 discovery, pinned checksum-verified ReShade 6.9.1 download when no payload
-is given, payload extraction, state, transactional install/uninstall, `Session` facade
-and read-only status; 67 unit tests). `cli/` is the headless `ams2-tools` wrapper over
-`core` (12 unit tests); `gui/` is a GTK4/libadwaita mod-manager-style shell over
-`core::Session` with startup ReShade status, install/uninstall/local-payload flows,
-details, and three placeholder preset rows with radio selection (6 unit tests; real
-preset/shader management still follows). The technology stack and install strategy are
-decided — Rust + GTK4/libadwaita via pinned gtk4-rs crates, cargo workspace (MSRV 1.92
-from `gtk4` 0.11.5), Flatpak-first, minimal core deps (plus the pinned HTTPS client for
-D8), file-only ReShade install, independent thin CLI/GUI wrappers over
-`core::Session` (see `docs/04-open-decisions.md` D1, D3–D11). Frontend policy (D10): the
+is given, payload extraction, state, transactional install/uninstall, `Session` facade,
+read-only status, and download/install progress callbacks; 69 unit tests). `cli/` is the
+headless `ams2-tools` wrapper over `core` (12 unit tests); `gui/` is a
+GTK4/libadwaita mod-manager-style shell over `core::Session` with startup ReShade
+status, install/uninstall/local-payload flows, details, three placeholder preset rows
+with radio selection, and a GNOME-style activity sidebar with per-download/install
+progress (8 unit tests; real preset/shader management still follows). The technology
+stack and install strategy are decided — Rust + GTK4/libadwaita via pinned gtk4-rs
+crates, cargo workspace (MSRV 1.92 from `gtk4` 0.11.5), Flatpak-first, minimal core
+deps (plus the pinned HTTPS client for D8), file-only ReShade install, independent thin
+CLI/GUI wrappers over `core::Session` (see `docs/04-open-decisions.md` D1, D3–D12). Frontend policy (D10): the
 GUI has all functionality; the CLI covers the basic install/uninstall/check/etc.
 operations; fine editing and multi-step processes are GUI-only, and anything too
 complex for the CLI must be flagged to the owner rather than silently omitted. The
