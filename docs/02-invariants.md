@@ -33,12 +33,24 @@ and future). Violating an invariant is a bug, even if tests pass.
   re-running must not duplicate state or corrupt anything.
 - **P5 — No surprise network access.** Downloads happen only as a user-visible action,
   and every remote source is documented (URL, license of fetched content).
+- **P6 — Every mutating feature ships with its inverse.** Before a feature that changes
+  a game directory, prefix, or state is tested (especially against a real AMS2
+  install), its inverse operation must exist and be tested so the change can be
+  reversed and test side effects cleaned up as far as safely possible. Frontends
+  (CLI/GUI) never mutate directly; they call `core`, so inverse safety is implemented
+  and tested once in `core`. First instance: ReShade install ↔ uninstall
+  (`core/src/reshade/install.rs` + `core/src/session.rs` tests, live-verified
+  2026-12-25); future mod install ↔ uninstall/restore follows the same rule (D9).
 
-Where P1–P5 are enforced today (2026-12-24): `core/src/game.rs` + `steam.rs` (P3 runtime
+Where P1–P6 are enforced today (2026-12-25): `core/src/game.rs` + `steam.rs` (P3 runtime
 path derivation), `core/src/state.rs` (P1/P2/P4 audit state, safe paths, atomic save),
-`core/src/reshade/install.rs` (P1/P2/P4 plan-then-apply, conflict rules, rollback),
-`core/src/reshade/payload.rs` (payload validation; core performs no downloads — P5,
-D8). Details in `01-project-structure.md` ("Core module map") and D7.
+`core/src/reshade/install.rs` (P1/P2/P4/P6 plan-then-apply, inverse uninstall, conflict
+rules, rollback), `core/src/reshade/payload.rs` (payload validation; core performs no
+downloads — P5, D8), `core/src/reshade/status.rs` (read-only health/unmanaged-target
+reporting), `core/src/session.rs` (the only frontend-facing facade, D9). CLI/GUI are
+independent thin wrappers; `cli/src/*` contains argument parsing and presentation only
+and no mutation logic (D9). Details in `01-project-structure.md` ("Core module map") and
+D7/D9.
 
 ## Known traps / oddities (discovered so far)
 
@@ -129,3 +141,13 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
     The seed uses CRLF line endings and relative `EffectSearchPaths`,
     `TextureSearchPaths`, `PresetPath` under `[GENERAL]`; ReShade resolves them relative
     to the game directory. Core only creates the seed when no INI exists (oddity 6).
+11. **Frontends are independent thin wrappers; `core` owns every behavior** `[verified
+    2026-12-25]`. `cli/` and the future `gui/` depend directly on `core` (not on each
+    other); `core::Session` (`session.rs`) wraps discovery, state, status and
+    install/uninstall, and `core::reshade::status` computes health/occupancy in `core`.
+    CLI modules (`args.rs`, `render.rs`) only parse arguments, format structured
+    results and choose exit codes (runtime error 1, usage error 2). Never add path
+    derivation, payload validation, conflict rules or state mutation to a frontend —
+    they belong in `core` and must be tested there (P1–P6, D9). `status()` is strictly
+    read-only and finds records with the same candidate-key logic as uninstall
+    (`candidate_game_root_keys`), so canonical and non-canonical caller paths agree.

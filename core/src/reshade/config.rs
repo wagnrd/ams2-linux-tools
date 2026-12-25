@@ -10,6 +10,8 @@ use crate::sha256::sha256_hex;
 
 /// Name of the ReShade configuration file in the game root.
 pub const RESHADE_INI_NAME: &str = "ReShade.ini";
+/// Parent directory holding ReShade's shader and texture directories.
+pub const SHADER_ROOT_DIR: &str = "reshade-shaders";
 /// Directory holding ReShade effect files (`.fx`).
 pub const SHADER_DIR: &str = "reshade-shaders/Shaders";
 /// Directory holding effect textures.

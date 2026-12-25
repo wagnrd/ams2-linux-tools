@@ -253,13 +253,34 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   fail in the sandbox (tried `serde_json`/`sha2`/`crc32fast`, reverted — D6).
 - **Host status (owner-confirmed 2026-12-24):** flatpak **and** gcc are already
   installed on the host; the scaffold's `cargo test` ran successfully on the host
-  (build + link + test end-to-end). Phase 2 core also passed **54/54 tests** on the host
-  gnu target via the `flatpak-spawn --host` command above (2026-12-24). Still
+  (build + link + test end-to-end). Phase 2 core passed **54/54 tests** on 2026-12-24;
+  after the CLI/session work (2026-12-25), `cargo test --workspace` passed **70/70**
+  tests on the host gnu target (59 core + 11 CLI + 0 GUI), and
+  `cargo clippy --workspace --all-targets -- -D warnings` was clean. Still
   unconfirmed on the host: GTK4/libadwaita dev headers (needed when `gui/` gains real GTK
   code — dnf-based hosts: `gtk4-devel libadwaita-devel`, or build inside
   `org.gnome.Sdk`), and the GNOME runtime/SDK for the Flatpak packaging phase. No Wine is
   needed for our file-only ReShade DX11 path or native ModFile mod installs (ReShade
   section above); wine only if a future feature requires prefix registry access.
+- **CLI live verification (2026-12-25)** `[verified on host]`: built
+  `target/debug/ams2-tools` and ran it on the real host AMS2 install
+  (`~/.local/share/Steam/steamapps/common/Automobilista 2`, x86-64). Before touching
+  anything, `locate` and `reshade status` showed no ReShade installation and no
+  unmanaged target paths. Re-downloaded ReShade 6.9.1 setup to a temporary path (SHA-256
+  `383354d97bab8378bcc132e2e214010f7220f45021903108754bc4dac01b8eca`, matching the
+  documented value). Ran the full cycle with an **isolated temporary `XDG_STATE_HOME`**
+  so the real default `~/.local/state/ams2-tools/state.json` stayed absent:
+  `reshade install --payload target/live-verify/ReShade_Setup_6.9.1.exe` → `dxgi.dll`
+  (5,395,736 B, SHA-256 `6a8c5eef0e68edc7cbc97d5bb215a765345bf02d945d2fd16d7807f77cc4a5a5`),
+  `ReShade.ini` (141 B, SHA-256 `70a04bfd3a2d9028c0518dce481c0fffb7c6210fce4eac688251389af20fc9c3`),
+  and `reshade-shaders/{Shaders,Textures}` created; `status` showed both managed files
+  intact and all three dirs managed/present; a repeated install reported `result: no
+  changes` with no extra history; `uninstall` removed both files and the three empty
+  dirs (`directories_removed` deepest-first); a second uninstall reported not installed
+  with no changes; `status` returned installed/clean. Verified the game dir had none of
+  those paths afterward, default state file remained absent, and removed the temporary
+  verification directory. This verifies file/state reversibility only — **not** an
+  in-game Proton launch (still on R2's verification list).
 
 ### The agent's sandbox (OpenCode runs as a Flatpak app)
 

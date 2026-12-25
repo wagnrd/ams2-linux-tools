@@ -1,0 +1,17 @@
+[package]
+name = "ams2-tools-cli"
+description = "Headless CLI frontend for ams2-tools: thin argument parsing and formatting over core (D9)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "ams2-tools"
+path = "src/main.rs"
+
+[dependencies]
+ams2-tools-core = { path = "../core" }

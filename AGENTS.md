@@ -10,13 +10,16 @@ alive: you must follow the Documentation Discipline below.**
 Studios sim racer) **on Linux**. Planned capabilities include a ReShade installer and a
 mod manager, in the spirit of [AMS2CM][ams2cm] and [LeShade][leshade].
 
-**Current phase: Phase 2 core landed (2026-12-24).** `core` implements the ReShade
-installer (Steam/AMS2 discovery, payload extraction, state, transactional install/uninstall
-with 54 unit tests); `gui/` is still a placeholder. The technology stack and install
-strategy are decided — Rust + GTK4/libadwaita via gtk4-rs, cargo workspace, Flatpak-first,
-minimal pure-Rust core deps, file-only ReShade install (see `docs/04-open-decisions.md`
-D1, D3–D7). The project's foundation — goals, conventions, invariants, and the
-documentation discipline every future change must extend — lives in `docs/`.
+**Current phase: Phase 2 core + CLI landed (2026-12-25).** `core` implements the
+ReShade installer (Steam/AMS2 discovery, payload extraction, state, transactional
+install/uninstall, `Session` facade and read-only status; 59 unit tests). `cli/` is the
+headless `ams2-tools` wrapper over `core` (11 unit tests); `gui/` is still a placeholder.
+The technology stack and install strategy are decided — Rust + GTK4/libadwaita via
+gtk4-rs, cargo workspace, Flatpak-first, minimal pure-Rust core deps, file-only ReShade
+install, independent thin CLI/GUI wrappers over `core::Session` (see
+`docs/04-open-decisions.md` D1, D3–D7, D9). The project's foundation — goals,
+conventions, invariants, and the documentation discipline every future change must
+extend — lives in `docs/`.
 
 **Execution rule (owner, 2026-12-24):** do not execute build/test/tool commands in the
 agent sandbox unless absolutely necessary; run them on the host via `flatpak-spawn --host`
@@ -41,7 +44,7 @@ be able to orient themselves from these files alone. The rules:
    a fact. Promote/demote tags as evidence arrives.
 5. **Keep the index honest.** Every new doc file must be listed in `docs/README.md`.
 6. **Safety invariants are law.** See `docs/02-invariants.md`. Product safety invariants
-   (P1–P5) bind all future code; harness invariants (I1–I5) bind this file's process.
+   (P1–P6) bind all future code; harness invariants (I1–I5) bind this file's process.
 
 ## Where to look for what
 
@@ -52,6 +55,7 @@ be able to orient themselves from these files alone. The rules:
 | What must never break? Invariants, oddities, gotchas | `docs/02-invariants.md` |
 | Facts about AMS2, Proton/Wine, ReShade, reference projects; dev environment & execution rules | `docs/03-domain-notes.md` |
 | What has been decided / what is still open? | `docs/04-open-decisions.md` |
+| What ReShade features are covered vs. LeShade, what is missing and why? | `docs/05-reshade-parity.md` |
 | Documentation map and maintenance rules | `docs/README.md` |
 
 ## Change checklist (run before committing)

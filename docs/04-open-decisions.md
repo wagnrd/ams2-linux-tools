@@ -41,8 +41,9 @@ recorded here.
   is why the GUI shell stays placeholder until the mod-manager front-end work starts.
 - Rationale: (a) R1 showed the mod manager is simpler than feared (native ModFile scan,
   no Wine/registry), so its unknowns are mapped; (b) the ReShade installer touches the
-  risky surface (game-dir DLL placement, prefix registry/env — R2) where our P1–P5
-  safety machinery (backup/restore/state, idempotent install/uninstall) gets built and
+  risky surface (game-dir DLL placement, prefix registry/env — R2) where our P1–P6
+  safety machinery (backup/restore/state, idempotent install/uninstall; P6 added by
+  D9) gets built and
   tested once, for both features; (c) LeShade proves the Linux demand but requires
   Wine at runtime.
 - Consequence: Phase 2 = ReShade installer (in `core`; `gui/` placeholder); the mod
@@ -52,7 +53,7 @@ recorded here.
 
 - Decision: one cargo workspace with three crates — `core` (all domain logic, zero GUI
   dependencies), `gui` (gtk4-rs + libadwaita, thin shell), `cli` (later, headless front-end).
-- Rationale: the safety-critical logic (P1–P5) lives in `core` and is unit-tested against
+- Rationale: the safety-critical logic (P1–P6) lives in `core` and is unit-tested against
   fake prefix fixtures without a display; frontends stay dumb and swappable; the CLI doubles
   as a scripting/CI surface. Mirrors the shape AMS2CM itself uses (Core/GUI/CLI split),
   which is evidence the shape survives contact with a real mod manager.
@@ -159,3 +160,42 @@ recorded here.
 - Current behavior: **deferred** — `core` only reads payloads from local paths passed
   by the caller. No downloader, HTTP client, or bundled third-party binaries until the
   owner decides.
+
+## D9 — Frontend layering: core session facade, independent CLI/GUI wrappers — **decided** (2026-12-25)
+
+- Context: `core` implemented the ReShade installer, and the project needs a headless
+  CLI now while the GUI remains a planned Phase 3 layer. The owner requested that CLI
+  and GUI stay **independent thin wrappers over `core`**, and that every mutating
+  feature have its inverse so tests can be reversed and a real AMS2 install left as
+  untouched as possible.
+- Decision:
+  - **`core` owns all behavior.** Add `core/src/session.rs` (`core::Session`) as the
+    frontend-facing facade: `discover` / `discover_in`, `game`, `state_path`,
+    `history`, `status`, `install_reshade`, `uninstall_reshade`. Add
+    `core/src/reshade/status.rs` for read-only status calculation (managed-file
+    health, shader-directory state, unmanaged paths occupying target locations).
+    Frontends receive structured core types and perform no path derivation,
+    validation, conflict resolution, hashing, or state logic.
+  - **Independent wrappers, no shared frontend crate.** Both `cli/` and the future
+    `gui/` depend directly on `core` only; neither knows about the other. GUI is
+    still a placeholder until Phase 3; its planned interface is documented in
+    `01-project-structure.md` ("Planned GUI layer").
+  - **CLI crate and dependency policy.** Add workspace member `cli/` (package
+    `ams2-tools-cli`, binary `ams2-tools`) with a hand-written argument parser and
+    no third-party dependencies beyond `core` (consistent with D6). Commands:
+    `locate`, `reshade status`, `reshade uninstall`,
+    `reshade install --payload <PATH> [--hlsl-compiler <PATH>]`, plus
+    `--help`/`--version`. Core/runtime errors exit 1; usage errors exit 2.
+    Presentation formatting stays in `cli/src/render.rs`.
+  - **Reversibility rule.** Every mutating feature must ship with its inverse and
+    tests that reverse/clean up its effects before being tried on a real game
+    install. This is recorded as product invariant P6 in `02-invariants.md`; the
+    first instance is ReShade install ↔ uninstall, verified both in unit tests and
+    live (isolated state, restored game dir).
+- Rationale: keeps P1–P6 safety logic in one tested place, prevents CLI/GUI
+  behavior drift, adds no supply-chain dependencies, and gives both frontends the
+  same deterministic API for fake-fixture and live verification.
+- Consequences: any new user-facing operation (e.g. mod install, payload download
+  after D8) must first land in `core` with its inverse and tests, then be wired into
+  CLI and/or GUI; `05-reshade-parity.md` tracks features deliberately not yet
+  covered relative to LeShade.

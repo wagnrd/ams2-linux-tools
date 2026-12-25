@@ -14,9 +14,10 @@ no silent decisions, tag domain facts, keep the index below honest).
 | --- | --- | --- |
 | [`00-vision.md`](00-vision.md) | Problem, vision, goals, non-goals, commitments, roadmap, reference projects | scope, goals, or audience changes |
 | [`01-project-structure.md`](01-project-structure.md) | Current repo layout, planned layout, naming conventions | structure or modules change |
-| [`02-invariants.md`](02-invariants.md) | Harness invariants (I1–I5), product safety invariants (P1–P5), known traps | a new invariant or oddity is discovered |
+| [`02-invariants.md`](02-invariants.md) | Harness invariants (I1–I5), product safety invariants (P1–P6), known traps | a new invariant or oddity is discovered |
 | [`03-domain-notes.md`](03-domain-notes.md) | AMS2 / Steam / Proton / Wine / ReShade facts (tagged), reference-implementation notes, research backlog | a domain fact is learned or an assumption is confirmed/refuted |
 | [`04-open-decisions.md`](04-open-decisions.md) | Decision log: decided, deferred, and open questions | any decision is made or deferred |
+| [`05-reshade-parity.md`](05-reshade-parity.md) | Remaining ReShade features/gaps vs. LeShade, with reasons for intentional omissions | a gap is closed, added, or its status/reason changes |
 
 ## Reading order for a fresh prompt
 
@@ -27,3 +28,4 @@ no silent decisions, tag domain facts, keep the index below honest).
 4. `02-invariants.md` — what must never break.
 5. `03-domain-notes.md` — what we believe about the domain, and what we still need to verify.
 6. `01-project-structure.md` — where things live.
+7. `05-reshade-parity.md` — what the ReShade feature covers vs. LeShade and why gaps exist.

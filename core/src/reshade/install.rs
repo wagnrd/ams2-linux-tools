@@ -1,6 +1,6 @@
 //! ReShade install / uninstall into an AMS2 game directory.
 //!
-//! Safety model (invariants P1/P2/P4):
+//! Safety model (invariants P1/P2/P4/P6):
 //! - Everything is planned and conflict-checked **before** the first write.
 //! - Existing files are never overwritten unless they are recorded in state and
 //!   their hash still matches the recorded hash (i.e. they are unmodified files
@@ -21,7 +21,9 @@ use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
 use crate::game::Ams2Install;
-use crate::reshade::config::{DEFAULT_INI, RESHADE_INI_NAME, SHADER_DIR, TEXTURE_DIR};
+use crate::reshade::config::{
+    DEFAULT_INI, RESHADE_INI_NAME, SHADER_DIR, SHADER_ROOT_DIR, TEXTURE_DIR,
+};
 use crate::reshade::payload::DllPayload;
 use crate::sha256::{sha256_file, sha256_hex};
 use crate::state::{
@@ -32,8 +34,6 @@ use crate::state::{
 pub const PROXY_DLL_NAME: &str = "dxgi.dll";
 /// Optional native HLSL compiler DLL (user-supplied; see docs D7).
 pub const HLSL_COMPILER_NAME: &str = "d3dcompiler_47.dll";
-/// Directories created under the game root so ReShade has shader locations.
-const SHADER_ROOT_DIR: &str = "reshade-shaders";
 
 /// Kind of file-level change reported by install/uninstall.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -345,17 +345,7 @@ pub fn install(
 /// modifications) and directories that are not empty are left in place and
 /// reported. If no state record exists, this is a no-op.
 pub fn uninstall(game_root: &Path, state: &mut StateStore) -> Result<UninstallOutcome> {
-    let mut candidate_keys: Vec<String> = Vec::new();
-    if let Ok(canonical) = fs::canonicalize(game_root)
-        && let Some(text) = canonical.to_str()
-    {
-        candidate_keys.push(text.to_string());
-    }
-    if let Some(text) = game_root.to_str()
-        && !candidate_keys.iter().any(|key| key == text)
-    {
-        candidate_keys.push(text.to_string());
-    }
+    let candidate_keys = candidate_game_root_keys(game_root);
 
     let found_key = candidate_keys
         .iter()
@@ -767,6 +757,25 @@ fn rollback_uninstall(removed_files: &[(PathBuf, Vec<u8>)], removed_dirs: &[Path
 
 fn canonical_game_root(path: &Path) -> Result<PathBuf> {
     fs::canonicalize(path).map_err(|e| Error::io(path, e))
+}
+
+/// Candidate state keys for `game_root`: canonical path first, then the path as given.
+///
+/// Shared by uninstall and status inspection so both find the same installation
+/// record even when the caller passes a symlinked or non-canonical game root.
+pub(crate) fn candidate_game_root_keys(game_root: &Path) -> Vec<String> {
+    let mut keys = Vec::new();
+    if let Ok(canonical) = fs::canonicalize(game_root)
+        && let Some(text) = canonical.to_str()
+    {
+        keys.push(text.to_string());
+    }
+    if let Some(text) = game_root.to_str()
+        && !keys.iter().any(|key| key == text)
+    {
+        keys.push(text.to_string());
+    }
+    keys
 }
 
 fn game_root_key(game_root: &Path) -> Result<String> {
