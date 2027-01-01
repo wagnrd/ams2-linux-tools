@@ -423,3 +423,40 @@ recorded here.
   push-wide) landed 2026-12-25 after owner review; revisit the threshold if owner
   feedback wants a different breakpoint, plus persistent activity history, or future
   operations expose different progress semantics.
+
+## D13 — UI prototyping workflow: wireframe mockups in `design/` — **decided** (2027-01-01)
+
+- Context: the owner asked for a scratchpad/design tool to visualize UI layout and
+  placement proposals before implementing them in the real GTK4/libadwaita app, and
+  whether rendered images of mockups can be shown in the conversation. The owner
+  approved the demonstrated approach and asked for it to live in `design/`.
+- Options tested (2027-01-01):
+  - **AI image generation** (`generate_image`): failed with "Invalid credential"
+    (provider unauthenticated) and is a poor fit for precise layout/text. Rejected.
+  - **Rune browser screenshot** (`tools.rune.browser_screenshot`): failed in the
+    agent's session type ("This session isn't open in OpenCode (Rune)"). Not relied on.
+  - **OpenCode desktop in-app browser** (`tools.browser`): works — `tabs.open({ path })`
+    shows a workspace HTML file live beside the conversation, and
+    `screenshot({ tabID })` captures the rendered page into the chat.
+  - **SVG → PNG** via host `rsvg-convert` (available; e.g.
+    `rsvg-convert -w 1800 x.svg -o x.png`) — works; PNG viewable via `tabs.open` or any
+    viewer.
+  - **HTML/CSS wireframes**: works; most iterable format.
+- Decision:
+  - UI layout proposals are wireframe mockups stored in the repo's **`design/`**
+    folder; `design/README.md` documents the workflow and indexes current proposals.
+  - Primary format: self-contained HTML/CSS per proposal/option, shown live in the
+    OpenCode desktop browser and screenshot-able into the conversation; SVG when
+    precise vector geometry matters (rendered to committed PNG via `rsvg-convert`).
+  - Mockups are **proposals, not shipping UI**: colors/spacing/fonts only approximate
+    libadwaita, each file is labeled as a mock, and nothing is wired into the Rust
+    build. They are versioned in git next to `docs/`.
+  - When a mockup is implemented, update `docs/01-project-structure.md` (GUI section)
+    and mark the mockup's status in `design/README.md`.
+- Rationale: the owner can see the layout before implementation; HTML/SVG is precise,
+  diffable, offline and dependency-free; the in-app browser route answers the
+  "rendered images in chat" requirement without an image model.
+- Revisit trigger: if the desktop-app browser is unavailable for a session, fall back
+  to SVG→PNG files for the owner to open; if the image provider gains credentials, AI
+  concept art may be added as an optional mood layer — never as the layout source of
+  truth.

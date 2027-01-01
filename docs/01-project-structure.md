@@ -9,7 +9,7 @@
   (8 unit tests, D11/D12); layout per D1/D3/D4/D8/D9/D10/D11/D12. Update this file in
   the same commit that changes the layout — rule I1.
 
-## Current layout (2026-12-25, Phase 2 core + CLI + initial GUI)
+## Current layout (2027-01-01, Phase 2 core + CLI + initial GUI + design/ mockups)
 
 ```
 ams2-tools/
@@ -51,14 +51,16 @@ ams2-tools/
 │       ├── main.rs            # GTK entry point (app::run)
 │       ├── app.rs             # widgets, dialogs, activity sidebar, worker/progress marshalling
 │       └── model.rs           # pure presentation helpers, activity model, presets (tests)
-└── docs/
-    ├── README.md              # docs index + reading order
-    ├── 00-vision.md           # goals, vision, non-goals, roadmap
-    ├── 01-project-structure.md# this file
-    ├── 02-invariants.md       # invariants, oddities, traps
-    ├── 03-domain-notes.md     # AMS2/Proton/Wine/ReShade facts (tagged)
-    ├── 04-open-decisions.md   # decision log
-    └── 05-reshade-parity.md   # remaining features/gaps vs. LeShade + reasons
+├── docs/
+│   ├── README.md              # docs index + reading order
+│   ├── 00-vision.md           # goals, vision, non-goals, roadmap
+│   ├── 01-project-structure.md# this file
+│   ├── 02-invariants.md       # invariants, oddities, traps
+│   ├── 03-domain-notes.md     # AMS2/Proton/Wine/ReShade facts (tagged)
+│   ├── 04-open-decisions.md   # decision log
+│   └── 05-reshade-parity.md   # remaining features/gaps vs. LeShade + reasons
+└── design/                    # UI wireframe mockups — proposals only, not shipped UI (D13)
+    └── README.md              # mockup workflow + current proposals index
 ```
 
 Planned but **not yet created**: `packaging/flatpak/` (manifest, appdata, icon — D4).
@@ -250,6 +252,15 @@ domain logic:
   features must land in `core` first with their inverse (P6), then be wired into the
   GUI (always, per D10) and into the CLI for basic operations — or explicitly recorded
   as GUI-only/awaiting owner decision if too complex for the CLI (D10).
+
+## design/ (UI wireframe mockups, added 2027-01-01 — D13)
+
+`design/` holds pre-implementation UI layout proposals (HTML/CSS pages and SVG
+wireframes, plus committed PNG renders) for reviewing layout and placement before
+implementing it in `gui/`. Mockups are design artifacts only — not part of the Rust
+build, not wired into `gui/`/`core/`, and labeled as approximate wireframes, not the
+shipping UI. Workflow, formats and the current proposal index live in
+`design/README.md`; the decision is D13.
 
 ## Crate responsibilities (D3 — binding)
 

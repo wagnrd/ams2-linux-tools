@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ams2-tools — preset manager layout proposal</title>
+<style>
+  :root {
+    --adw-accent: #3584e4;
+    --adw-bg: #fafafa;
+    --adw-window-bg: #ffffff;
+    --adw-sidebar-bg: #ebebeb;
+    --adw-card-bg: #ffffff;
+    --adw-border: #d8d8d8;
+    --adw-fg: #2e3436;
+    --adw-fg-dim: #77767b;
+    --adw-success: #26a269;
+    --adw-warning: #e5a50a;
+    --adw-error: #c01c28;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: "Cantarell", "Segoe UI", sans-serif;
+    background: #1e1e1e;
+    color: #fff;
+    padding: 24px;
+  }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px 0; }
+  p.note { font-size: 12px; color: #aaa; margin: 0 0 20px 0; }
+  .proposals { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+  .proposal-label { font-size: 13px; font-weight: 700; color: #ddd; margin-bottom: 8px; }
+
+  /* --- fake GNOME window --- */
+  .window {
+    width: 720px;
+    background: var(--adw-window-bg);
+    color: var(--adw-fg);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 10px 40px rgba(0,0,0,.5);
+    border: 1px solid #444;
+  }
+  .headerbar {
+    height: 46px;
+    background: var(--adw-bg);
+    border-bottom: 1px solid var(--adw-border);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .headerbar .title { font-size: 13px; font-weight: 700; flex: 1; text-align: center; }
+  .headerbar .btn {
+    background: #e8e8e8; border: 1px solid var(--adw-border); border-radius: 8px;
+    font-size: 11px; padding: 5px 10px; color: var(--adw-fg);
+  }
+  .headerbar .btn.suggested { background: var(--adw-accent); color: #fff; border-color: var(--adw-accent); }
+  .windowcontrols { display: flex; gap: 8px; align-items: center; }
+  .wc { width: 14px; height: 14px; border-radius: 50%; }
+  .wc.close { background: #e95d5a; } .wc.min { background: #e8b34b; } .wc.max { background: #57c457; }
+
+  .content { display: flex; min-height: 380px; }
+
+  /* --- sidebar (activity) --- */
+  .sidebar {
+    width: 190px;
+    background: var(--adw-sidebar-bg);
+    border-right: 1px solid var(--adw-border);
+    padding: 10px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .sidebar h2 { font-size: 11px; text-transform: uppercase; color: var(--adw-fg-dim); letter-spacing: .5px; margin: 4px 2px; }
+  .activity-row {
+    background: var(--adw-card-bg); border: 1px solid var(--adw-border); border-radius: 10px;
+    padding: 8px 10px; font-size: 12px;
+  }
+  .activity-row .name { font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .activity-row .status { color: var(--adw-fg-dim); font-size: 11px; }
+  .progress { height: 6px; background: #e0e0e0; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--adw-accent); border-radius: 3px; }
+  .progress.done > div { background: var(--adw-success); }
+
+  /* --- main area --- */
+  .main { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .banner {
+    display: flex; align-items: center; gap: 10px;
+    background: #eef4fd; border: 1px solid #c6dafb; border-radius: 10px;
+    padding: 10px 12px; font-size: 12px;
+  }
+  .banner .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--adw-success); }
+  .banner .spacer { flex: 1; }
+  .section-title { font-size: 12px; font-weight: 700; color: var(--adw-fg-dim); text-transform: uppercase; letter-spacing: .5px; margin-top: 2px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .row {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--adw-card-bg); border: 1px solid var(--adw-border); border-radius: 10px;
+    padding: 10px 12px; font-size: 13px;
+  }
+  .row.selected { border-color: var(--adw-accent); background: #f2f7fe; }
+  .radio {
+    width: 16px; height: 16px; border-radius: 50%; border: 2px solid #b0b0b0; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .row.selected .radio { border-color: var(--adw-accent); }
+  .row.selected .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--adw-accent); }
+  .row .label { flex: 1; }
+  .row .sub { color: var(--adw-fg-dim); font-size: 11px; }
+  .tag { font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #eee; color: var(--adw-fg-dim); }
+  .tag.builtin { background: #e6f4ec; color: var(--adw-success); }
+  .actionrow {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--adw-card-bg); border: 1px solid var(--adw-border); border-radius: 10px;
+    padding: 12px; font-size: 13px;
+  }
+  .actionrow .arrow { color: var(--adw-fg-dim); }
+  .footer {
+    border-top: 1px solid var(--adw-border); padding: 10px 14px;
+    display: flex; gap: 8px; justify-content: flex-end; background: var(--adw-bg);
+  }
+  .footer .btn { background: #e8e8e8; border: 1px solid var(--adw-border); border-radius: 8px; font-size: 12px; padding: 6px 14px; }
+  .footer .btn.suggested { background: var(--adw-accent); color: #fff; border-color: var(--adw-accent); }
+  .footer .btn.destructive { background: #fdeaea; color: var(--adw-error); border-color: #f3c1c4; }
+
+  /* --- option B: split view --- */
+  .split-main { flex: 1; display: flex; }
+  .detail-pane {
+    width: 240px; border-left: 1px solid var(--adw-border); padding: 14px;
+    display: flex; flex-direction: column; gap: 10px; background: #fcfcfc;
+  }
+  .detail-pane h3 { font-size: 13px; }
+  .detail-pane .kv { font-size: 12px; color: var(--adw-fg-dim); }
+  .detail-pane .kv b { color: var(--adw-fg); font-weight: 600; }
+  .shadertools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 11px; border: 1px solid var(--adw-border); border-radius: 999px; padding: 3px 10px; background: #fff; }
+  .chip.on { background: var(--adw-accent); color: #fff; border-color: var(--adw-accent); }
+</style>
+</head>
+<body>
+<h1>ams2-tools — preset manager: two layout options</h1>
+<p class="note">Wireframe only — real app is GTK4/libadwaita; colors/spacing approximate. This is a mock, not the shipped UI.</p>
+
+<div class="proposals">
+
+<!-- OPTION A -->
+<div>
+  <div class="proposal-label">Option A — list + persistent activity sidebar (extends current shell)</div>
+  <div class="window">
+    <div class="headerbar">
+      <div class="windowcontrols"><span class="wc close"></span><span class="wc min"></span><span class="wc max"></span></div>
+      <div class="title">Automobilista 2 Tools</div>
+      <button class="btn">⟳ Refresh</button>
+      <button class="btn suggested">Install ReShade</button>
+    </div>
+    <div class="content">
+      <div class="sidebar">
+        <h2>Activity</h2>
+        <div class="activity-row">
+          <div class="name">Download ReShade <span class="status">62%</span></div>
+          <div class="progress"><div style="width:62%"></div></div>
+        </div>
+        <div class="activity-row">
+          <div class="name">Uninstall <span class="status">done</span></div>
+          <div class="progress done"><div style="width:100%"></div></div>
+        </div>
+      </div>
+      <div class="main">
+        <div class="banner"><span class="dot"></span> ReShade 6.9.1 installed (checksum verified) <span class="spacer"></span><span class="sub" style="color:var(--adw-fg-dim);font-size:11px">AMS2 found in Steam</span></div>
+        <div class="section-title">Presets</div>
+        <div class="list">
+          <div class="row selected">
+            <span class="radio"></span>
+            <span class="label">ReShade default</span>
+            <span class="tag builtin">builtin</span>
+          </div>
+          <div class="row">
+            <span class="radio"></span>
+            <span class="label">VR performance preset <span class="sub">— 3 shaders</span></span>
+            <span class="tag">user</span>
+          </div>
+          <div class="row">
+            <span class="radio"></span>
+            <span class="label">Photo mode <span class="sub">— 7 shaders</span></span>
+            <span class="tag">user</span>
+          </div>
+        </div>
+        <div class="section-title">Game</div>
+        <div class="actionrow"><span>ReShade status</span><span class="arrow">Installed ▸</span></div>
+        <div class="actionrow"><span>Install from file…</span><span class="arrow">▸</span></div>
+      </div>
+    </div>
+    <div class="footer">
+      <button class="btn destructive">Uninstall</button>
+      <button class="btn">Apply preset</button>
+    </div>
+  </div>
+</div>
+
+<!-- OPTION B -->
+<div>
+  <div class="proposal-label">Option B — master/detail split, activity moves to header</div>
+  <div class="window">
+    <div class="headerbar">
+      <div class="windowcontrols"><span class="wc close"></span><span class="wc min"></span><span class="wc max"></span></div>
+      <div class="title">Presets — AMS2</div>
+      <button class="btn">⟳</button>
+      <button class="btn suggested">＋ New preset</button>
+    </div>
+    <div class="content">
+      <div class="split-main">
+        <div class="main">
+          <div class="list">
+            <div class="row selected">
+              <span class="radio"></span>
+              <span class="label">ReShade default</span>
+              <span class="tag builtin">builtin</span>
+            </div>
+            <div class="row">
+              <span class="radio"></span>
+              <span class="label">VR performance preset</span>
+              <span class="tag">user</span>
+            </div>
+            <div class="row">
+              <span class="radio"></span>
+              <span class="label">Photo mode</span>
+              <span class="tag">user</span>
+            </div>
+          </div>
+          <div class="section-title">Download / install</div>
+          <div class="actionrow"><span>Download ReShade 6.9.1 <span class="sub">checksum pinned</span></span><span class="arrow">62% ▸</span></div>
+        </div>
+        <div class="detail-pane">
+          <h3>VR performance preset</h3>
+          <div class="kv">Game: <b>Automobilista 2</b></div>
+          <div class="kv">Shaders: <b>3</b> · Profile: <b>ReShade 6.9.1</b></div>
+          <div class="section-title">Shaders</div>
+          <div class="shadertools">
+            <span class="chip on">LightDOF</span>
+            <span class="chip on">qUINT</span>
+            <span class="chip">SMAA</span>
+            <span class="chip">Curvature</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <button class="btn destructive">Delete</button>
+      <button class="btn">Edit shaders</button>
+      <button class="btn suggested">Activate</button>
+    </div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>

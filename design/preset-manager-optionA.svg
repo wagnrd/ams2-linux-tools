@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" font-family="sans-serif">
+  <defs>
+    <style>
+      .win { fill:#ffffff; stroke:#c8c8c8; }
+      .hdr { fill:#f6f6f6; }
+      .side { fill:#ebebeb; }
+      .line { stroke:#d8d8d8; }
+      .txt { fill:#2e3436; font-size:13px; }
+      .dim { fill:#77767b; font-size:11px; }
+      .title { fill:#2e3436; font-size:14px; font-weight:bold; }
+      .accent { fill:#3584e4; }
+      .card { fill:#ffffff; stroke:#d8d8d8; }
+      .sel { fill:#f2f7fe; stroke:#3584e4; }
+      .btn { fill:#e8e8e8; stroke:#c8c8c8; }
+      .sug { fill:#3584e4; }
+      .prog { fill:#3584e4; }
+      .track { fill:#e0e0e0; }
+    </style>
+  </defs>
+
+  <!-- window frame -->
+  <rect class="win" x="20" y="20" width="860" height="520" rx="12"/>
+  <!-- headerbar -->
+  <path class="hdr" d="M20 32 a12 12 0 0 1 12 -12 h836 a12 12 0 0 1 12 12 v34 h-860 z"/>
+  <line class="line" x1="20" y1="66" x2="880" y2="66"/>
+  <circle cx="46" cy="48" r="7" fill="#e95d5a"/>
+  <circle cx="68" cy="48" r="7" fill="#e8b34b"/>
+  <circle cx="90" cy="48" r="7" fill="#57c457"/>
+  <text class="title" x="450" y="53" text-anchor="middle">Automobilista 2 Tools</text>
+  <rect class="btn" x="700" y="36" width="76" height="24" rx="8"/>
+  <text class="txt" x="738" y="52" text-anchor="middle" font-size="12">Refresh</text>
+  <rect class="sug" x="784" y="36" width="84" height="24" rx="8"/>
+  <text x="826" y="52" text-anchor="middle" font-size="12" fill="#ffffff">Install</text>
+
+  <!-- activity sidebar -->
+  <rect class="side" x="20" y="66" width="200" height="474"/>
+  <line class="line" x1="220" y1="66" x2="220" y2="540"/>
+  <text class="dim" x="36" y="92" font-weight="bold" letter-spacing="1">ACTIVITY</text>
+
+  <rect class="card" x="34" y="104" width="172" height="58" rx="10"/>
+  <text class="txt" x="46" y="126" font-size="12" font-weight="bold">Download ReShade</text>
+  <text class="dim" x="186" y="126" text-anchor="end">62%</text>
+  <rect class="track" x="46" y="136" width="148" height="6" rx="3"/>
+  <rect class="prog" x="46" y="136" width="92" height="6" rx="3"/>
+
+  <rect class="card" x="34" y="172" width="172" height="58" rx="10"/>
+  <text class="txt" x="46" y="194" font-size="12" font-weight="bold">Uninstall</text>
+  <text class="dim" x="186" y="194" text-anchor="end">done</text>
+  <rect class="track" x="46" y="204" width="148" height="6" rx="3"/>
+  <rect x="46" y="204" width="148" height="6" rx="3" fill="#26a269"/>
+
+  <!-- main: status banner -->
+  <rect x="236" y="82" width="628" height="44" rx="10" fill="#eef4fd" stroke="#c6dafb"/>
+  <circle cx="256" cy="104" r="5" fill="#26a269"/>
+  <text class="txt" x="270" y="109">ReShade 6.9.1 installed (checksum verified)</text>
+  <text class="dim" x="848" y="109" text-anchor="end">AMS2 found in Steam</text>
+
+  <!-- presets section -->
+  <text class="dim" x="236" y="152" font-weight="bold" letter-spacing="1">PRESETS</text>
+
+  <rect class="sel" x="236" y="162" width="628" height="46" rx="10"/>
+  <circle cx="260" cy="185" r="8" fill="none" stroke="#3584e4" stroke-width="2"/>
+  <circle cx="260" cy="185" r="4" fill="#3584e4"/>
+  <text class="txt" x="280" y="190">ReShade default</text>
+  <rect x="760" y="175" width="88" height="20" rx="10" fill="#e6f4ec"/>
+  <text x="804" y="189" text-anchor="middle" font-size="10" fill="#26a269">builtin</text>
+
+  <rect class="card" x="236" y="216" width="628" height="46" rx="10"/>
+  <circle cx="260" cy="239" r="8" fill="none" stroke="#b0b0b0" stroke-width="2"/>
+  <text class="txt" x="280" y="244">VR performance preset</text>
+  <text class="dim" x="440" y="244">— 3 shaders</text>
+  <rect x="760" y="229" width="88" height="20" rx="10" fill="#eeeeee"/>
+  <text x="804" y="243" text-anchor="middle" font-size="10" fill="#77767b">user</text>
+
+  <rect class="card" x="236" y="270" width="628" height="46" rx="10"/>
+  <circle cx="260" cy="293" r="8" fill="none" stroke="#b0b0b0" stroke-width="2"/>
+  <text class="txt" x="280" y="298">Photo mode</text>
+  <text class="dim" x="440" y="298">— 7 shaders</text>
+  <rect x="760" y="283" width="88" height="20" rx="10" fill="#eeeeee"/>
+  <text x="804" y="297" text-anchor="middle" font-size="10" fill="#77767b">user</text>
+
+  <!-- game section -->
+  <text class="dim" x="236" y="348" font-weight="bold" letter-spacing="1">GAME</text>
+  <rect class="card" x="236" y="358" width="628" height="46" rx="10"/>
+  <text class="txt" x="252" y="386">ReShade status</text>
+  <text class="dim" x="848" y="386" text-anchor="end">Installed  ▸</text>
+  <rect class="card" x="236" y="412" width="628" height="46" rx="10"/>
+  <text class="txt" x="252" y="440">Install from file…</text>
+  <text class="dim" x="848" y="440" text-anchor="end">▸</text>
+
+  <!-- footer -->
+  <line class="line" x1="20" y1="486" x2="880" y2="486"/>
+  <rect class="btn" x="560" y="500" width="100" height="28" rx="8"/>
+  <text x="610" y="518" text-anchor="middle" font-size="12" fill="#2e3436">Apply preset</text>
+  <rect x="668" y="500" width="100" height="28" rx="8" fill="#fdeaea" stroke="#f3c1c4"/>
+  <text x="718" y="518" text-anchor="middle" font-size="12" fill="#c01c28">Uninstall</text>
+
+  <!-- caption -->
+  <text class="dim" x="20" y="556">Wireframe mock — Option A: list + persistent activity sidebar. Not the shipped UI.</text>
+</svg>

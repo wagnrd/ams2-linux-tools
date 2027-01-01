@@ -67,6 +67,7 @@ be able to orient themselves from these files alone. The rules:
 | What has been decided / what is still open? | `docs/04-open-decisions.md` |
 | What ReShade features are covered vs. LeShade, what is missing and why? | `docs/05-reshade-parity.md` |
 | Documentation map and maintenance rules | `docs/README.md` |
+| UI layout proposals / wireframe mockups before implementation | `design/README.md` (D13) |
 
 ## Change checklist (run before committing)
 
