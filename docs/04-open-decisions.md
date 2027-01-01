@@ -347,7 +347,7 @@ recorded here.
   owner wants layout/feature changes; Flatpak packaging (D4) replaces the provisional
   app-id/build setup.
 
-## D12 — GUI activity sidebar, progress indicators & busy install button — **decided** (2026-12-25; owner-review round 2 on 2026-12-26)
+## D12 — GUI activity sidebar, progress indicators & busy install button — **decided** (2026-12-25; owner-review round 2 on 2026-12-26; theme follow-up 2027-01-01)
 
 - Context: the owner asked for a GNOME-style activity surface: a header-bar button on
   the left showing overall download/install progress, opening a sliding left sidebar
@@ -372,8 +372,8 @@ recorded here.
     `std::sync::mpsc` channel + a 50 ms `glib::timeout_add_local` poll. The plain
     `install_reshade_downloaded()` API remains for the CLI.
   - **Header button + sidebar use one indicator widget.** `ProgressIndicator` is a
-    `gtk::Stack` of a custom cairo DrawingArea (GNOME-blue pie fill), a custom-drawn
-    `ArcSpinner` (see below) and an icon (`folder-download-symbolic` idle,
+    `gtk::Stack` of a custom cairo DrawingArea (GNOME-blue pie fill), a native
+    `GtkSpinner` and an icon (`folder-download-symbolic` idle,
     `object-select-symbolic` done, `dialog-error-symbolic` failed). The header
     `GtkToggleButton` (flat, accessible label) shows the overall state; each
     activity row card reuses the per-task state plus a detailed `GtkProgressBar`
@@ -384,15 +384,16 @@ recorded here.
     toggles the sidebar, and the sidebar's own header plus activity rows already
     communicate everything; the extra `×` button and "Overview" card were redundant
     and were removed (with `model::activity_overview_text()`).
-  - **Indeterminate spinner is custom-drawn (`ArcSpinner`), not `GtkSpinner`.**
-    Owner report 2026-12-26: during the install phase the header button showed no
-    spinner. The owner's session theme is `adw-gtk3` (a GTK3-era community theme);
-    the cairo-drawn pie renders fine under it but the themed `GtkSpinner` did not
-    (see `docs/03-domain-notes.md`). `ArcSpinner` draws a neutral ring plus a
-    rotating GNOME-blue arc on a `DrawingArea` driven by a 30 ms
-    `glib::timeout_add_local`, so the indeterminate state is theme-independent.
-    It backs both the `ProgressIndicator` and the ReShade section header's busy
-    spinner.
+  - **Theme follow-up (owner decision 2027-01-01): native `GtkSpinner`, no
+    hand-drawn spinner.** An interim custom-drawn `ArcSpinner` (round 2,
+    2026-12-26) was reverted: GTK 4.24's `GtkSpinner` embeds its own SVG paintable
+    and animates it on the frame clock, so themes cannot hide it (see
+    `docs/02-invariants.md` oddity 16 and `docs/03-domain-notes.md`); the
+    `adw-gtk3` theme was not the cause of the 2026-12-26 "no spinner during
+    install" report. The owner disabled that theme system-wide (it looked fake)
+    and chose native `GtkSpinner` over custom drawing. If the install-phase
+    spinner still appears missing, suspect the install phase being too short to
+    perceive before suspecting rendering.
   - **Sidebar is an `AdwOverlaySplitView` that morphs with window width** (owner
     review 2026-12-25: "like GNOME Calendar/Files", HIG utility-pane pattern). The
     split view is the window's content directly — no outer title bar above it — so

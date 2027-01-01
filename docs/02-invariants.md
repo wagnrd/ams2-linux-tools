@@ -209,11 +209,17 @@ These are recorded as `[needs-verification]` until proven — see `03-domain-not
     creates a UI outside `build_ui` (e.g. a second window) must register its strong
     reference the same way; conversely, do not "fix" dead UI by leaking strong cycles —
     the registry is the intended lifetime owner.
-16. **Indeterminate spinners are custom-drawn (`ArcSpinner`), never `GtkSpinner`**
-    `[owner report 2026-12-26: themed `GtkSpinner` rendered blank during the install
-    phase; the owner's session theme is `adw-gtk3`, a GTK3-era community theme — see
-    `docs/03-domain-notes.md`]`. `ArcSpinner` draws a neutral ring plus a rotating
-    GNOME-blue arc on a `DrawingArea` via a 30 ms `glib::timeout_add_local`, the same
-    cairo path that provably renders under the owner's theme (the download pie). Keep
-    indeterminate motion theme-independent: do not reintroduce `gtk::Spinner` in the
-    GUI.
+16. **GTK 4.24's `GtkSpinner` is self-contained; themes cannot hide it**
+    `[verified against GTK 4.24 source + host files 2027-01-01]`. GTK 4.24's
+    `GtkSpinner` embeds its own SVG paintable
+    (`/org/gtk/libgtk/icons/process-working.gpa`, or `sand-watch.svg` under reduced
+    motion) and animates it on the frame clock; themes only style it (size, color,
+    opacity). The community `adw-gtk3` pack is a hybrid (ships both `gtk-3.0` and
+    `gtk-4.0`), so it did style this GTK4 app, but its
+    `spinner { opacity: 0 }` / `spinner:checked { opacity: 1 }` rules still render
+    while spinning — it could not have blanked the spinner. The owner disabled the
+    theme system-wide on 2027-01-01 (it looked fake) and rejected a hand-drawn
+    spinner; the GUI uses native `GtkSpinner` (the interim `ArcSpinner` from commit
+    4b43fcd was reverted). If the spinner still looks missing during install, suspect
+    the install phase being too short to perceive — measure phase duration before
+    blaming rendering.

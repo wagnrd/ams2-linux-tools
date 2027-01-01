@@ -60,91 +60,6 @@ impl ProgressReporter {
     }
 }
 
-/// Theme-independent indeterminate spinner: a rotating accent arc drawn on a
-/// `DrawingArea`, advanced by a GLib timeout.
-///
-/// The owner's session theme is `adw-gtk3` (a GTK3-era community theme) and
-/// GTK4's themed `GtkSpinner` rendered blank under it during the install
-/// phase (owner report, 2026-12-26). The cairo-drawn pie in the same
-/// indicator renders fine there, so drawing the rotating arc ourselves keeps
-/// the indeterminate state visible regardless of the active theme.
-#[derive(Clone)]
-struct ArcSpinner {
-    area: gtk::DrawingArea,
-    phase: Rc<Cell<f64>>,
-    source: Rc<RefCell<Option<glib::SourceId>>>,
-}
-
-impl ArcSpinner {
-    fn new(size: i32) -> Self {
-        let phase = Rc::new(Cell::new(0.0_f64));
-        let source: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
-
-        let area = gtk::DrawingArea::new();
-        area.set_content_width(size);
-        area.set_content_height(size);
-        area.set_halign(gtk::Align::Center);
-        area.set_valign(gtk::Align::Center);
-
-        let draw_phase = Rc::clone(&phase);
-        area.set_draw_func(move |_, cr, width, height| {
-            let width = f64::from(width);
-            let height = f64::from(height);
-            let center_x = width / 2.0;
-            let center_y = height / 2.0;
-            let line_width = 2.5_f64.min((width.min(height) / 2.0).max(1.0));
-            let radius = (width.min(height) / 2.0 - line_width / 2.0).max(0.0);
-            if radius <= 0.0 {
-                return;
-            }
-
-            // Neutral full ring so the slot reads even while paused.
-            cr.set_source_rgba(0.5, 0.5, 0.5, 0.24);
-            cr.set_line_width(line_width);
-            cr.arc(center_x, center_y, radius, 0.0, TAU);
-            let _ = cr.stroke();
-
-            // Rotating accent arc (~100 degrees of sweep).
-            cr.set_source_rgb(PROGRESS_BLUE.0, PROGRESS_BLUE.1, PROGRESS_BLUE.2);
-            let start = draw_phase.get() - FRAC_PI_2;
-            cr.arc(center_x, center_y, radius, start, start + 1.75);
-            let _ = cr.stroke();
-        });
-
-        Self {
-            area,
-            phase,
-            source,
-        }
-    }
-
-    fn set_visible(&self, visible: bool) {
-        self.area.set_visible(visible);
-    }
-
-    fn start(&self) {
-        if self.source.borrow().is_some() {
-            return;
-        }
-        let phase = Rc::clone(&self.phase);
-        let source = Rc::clone(&self.source);
-        let area = self.area.clone();
-        let source_id = glib::timeout_add_local(Duration::from_millis(30), move || {
-            phase.set(phase.get() + 0.25);
-            area.queue_draw();
-            glib::ControlFlow::Continue
-        });
-        *source.borrow_mut() = Some(source_id);
-    }
-
-    fn stop(&self) {
-        if let Some(source_id) = self.source.borrow_mut().take() {
-            source_id.remove();
-        }
-        self.phase.set(0.0);
-    }
-}
-
 /// Shared dot indicator used by the header download button and sidebar cards.
 ///
 /// - `Progress(fraction)` draws a blue pie/circle that fills clockwise.
@@ -155,7 +70,7 @@ impl ArcSpinner {
 struct ProgressIndicator {
     root: gtk::Stack,
     area: gtk::DrawingArea,
-    spinner: ArcSpinner,
+    spinner: gtk::Spinner,
     icon: gtk::Image,
     fraction: Rc<Cell<f64>>,
 }
@@ -201,7 +116,10 @@ impl ProgressIndicator {
             }
         });
 
-        let spinner = ArcSpinner::new(size);
+        let spinner = gtk::Spinner::new();
+        spinner.set_size_request(size, size);
+        spinner.set_halign(gtk::Align::Center);
+        spinner.set_valign(gtk::Align::Center);
 
         let icon = gtk::Image::from_icon_name(IDLE_ICON_NAME);
         icon.set_pixel_size((size - 8).max(12));
@@ -210,7 +128,7 @@ impl ProgressIndicator {
         icon.add_css_class("dim-label");
 
         root.add_named(&area, Some("progress"));
-        root.add_named(&spinner.area, Some("loading"));
+        root.add_named(&spinner, Some("loading"));
         root.add_named(&icon, Some("icon"));
 
         let indicator = Self {
@@ -402,7 +320,7 @@ struct Ui {
     error_page: adw::StatusPage,
     retry_button: gtk::Button,
     status_label: gtk::Label,
-    spinner: ArcSpinner,
+    spinner: gtk::Spinner,
     install_button: gtk::Button,
     header_indicator: ProgressIndicator,
     activity_button: gtk::ToggleButton,
@@ -484,7 +402,8 @@ fn build_ui(app: &adw::Application) -> Rc<Ui> {
     status_label.set_valign(gtk::Align::Center);
     status_label.add_css_class(model::STATUS_NOT_INSTALLED_CLASS);
 
-    let spinner = ArcSpinner::new(16);
+    let spinner = gtk::Spinner::new();
+    spinner.set_valign(gtk::Align::Center);
     spinner.set_visible(false);
 
     let install_button = gtk::Button::with_label("Install");
@@ -495,7 +414,7 @@ fn build_ui(app: &adw::Application) -> Rc<Ui> {
     let header_suffix = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     header_suffix.set_valign(gtk::Align::Center);
     header_suffix.append(&status_label);
-    header_suffix.append(&spinner.area);
+    header_suffix.append(&spinner);
     header_suffix.append(&install_button);
 
     let reshade_group = adw::PreferencesGroup::new();

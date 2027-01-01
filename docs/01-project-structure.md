@@ -218,8 +218,8 @@ domain logic:
     with `glib::MainContext::spawn_local`; structured `InstallOutcome`/`UninstallOutcome`
     and errors are shown in `AdwAlertDialog` summaries from `model.rs`.
 - **Activity sidebar (D12):** a flat header `GtkToggleButton` on the left of the main
-  `AdwHeaderBar` shows the shared `ProgressIndicator` (cairo blue-pie fill, custom
-  cairo arc spinner, idle `folder-download-symbolic` down-arrow-over-tray glyph —
+  `AdwHeaderBar` shows the shared `ProgressIndicator` (cairo blue-pie fill, native
+  `GtkSpinner`, idle `folder-download-symbolic` down-arrow-over-tray glyph —
   same icon as the sidebar empty state, done/error icons). Clicking it reveals an
   `AdwOverlaySplitView` sidebar with its own header bar (titled `Activity`) and one
   `.card` row per download/install (owner review 2026-12-26: no close button and no
@@ -240,8 +240,7 @@ domain logic:
 - **Presentation split:** `app.rs` = widgets/dialogs/worker & progress marshalling;
   `model.rs` = pure header/notice/summary/row/activity/preset helpers with 8 unit tests
   (no GTK dependency). No custom CSS: uses libadwaita `.error`/`.success`/`.accent`
-  styles plus the custom cairo indicators (pie + arc spinner) required for circular
-  progress and theme-independent spinning.
+  styles plus the custom cairo pie indicator required for circular progress.
 - **Not yet implemented (Phase 3+):** real preset/shader list + add/remove/edit/activate
   (must land in `core` with its inverse first, then replace placeholder rows), mod
   management, ReShade.ini fine editing, conflict-resolution wizard, Flatpak packaging

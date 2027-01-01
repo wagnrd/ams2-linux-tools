@@ -344,19 +344,22 @@ Semantics read from source on 2026-12-24 (upgraded from file names to behavior):
   `AdwHeaderBar` needs its start/end title buttons disabled defensively; the GUI
   disables them and the breakpoint keeps one shared title-bar row (main header bar
   becomes the split view content's top bar).
-- **Owner session theme is `adw-gtk3` and themed `GtkSpinner` rendered blank**
-  `[theme verified via gsettings 2026-12-26; causation needs-verification until the
-  owner confirms the `ArcSpinner` fix]`. The owner's GNOME session uses the community
-  `adw-gtk3` theme (GTK3-era styling applied to GTK4 apps). Owner report 2026-12-26:
-  during the install phase the header indicator showed no spinner while the cairo-drawn
-  download pie rendered fine — consistent with the themed `GtkSpinner` paintable not
-  rendering under that theme. Mitigation (implemented 2026-12-26): all indeterminate
-  motion is now the custom-drawn `ArcSpinner` (cairo ring + rotating arc on a
-  `DrawingArea`, oddity 16 in `docs/02-invariants.md`), which shares the proven cairo
-  render path. If the owner still sees no spinner during install after this fix, the
-  cause is likely that the install phase is simply very short (checksum + extract +
-  copy of the pinned payload), not a rendering issue — measure phase durations before
-  drawing further conclusions.
+- **GTK 4.24 `GtkSpinner` is self-contained; `adw-gtk3` theme could not blank it**
+  `[verified against GTK 4.24 source + host files 2027-01-01; owner report 2026-12-26
+  unexplained by rendering]`. GTK 4.24's `GtkSpinner` embeds an SVG paintable
+  (`/org/gtk/libgtk/icons/process-working.gpa`, `sand-watch.svg` under reduced motion)
+  and animates it on the frame clock — themes only style it (size, color, opacity).
+  The `adw-gtk3` pack installed on the host is a hybrid: it ships both `gtk-3.0` and
+  `gtk-4.0` (a 431 KB `libadwaita.css` copy of libadwaita's CSS, plus
+  `libadwaita-tweaks.css`), so `gtk-theme = 'adw-gtk3'` did style this GTK4 app. Its
+  spinner CSS (`spinner { opacity: 0; ... }`, `spinner:checked { opacity: 1; ... }`)
+  still renders while spinning, so it cannot explain a missing install-phase spinner.
+  The owner disabled the theme system-wide on 2027-01-01 (it looked fake; `gtk-theme`
+  is back to the default `'Adwaita'`, and GTK4 falls back to its built-in theme since
+  no `/usr/share/themes/Adwaita/gtk-4.0` exists) and chose native `GtkSpinner` over a
+  hand-drawn spinner. The leading explanation for the 2026-12-26 report is now that
+  the install phase (checksum + extract + copy) is simply too short to perceive;
+  measure phase durations before drawing further conclusions.
 
 ### The agent's sandbox (OpenCode runs as a Flatpak app)
 
