@@ -460,3 +460,91 @@ recorded here.
   to SVG→PNG files for the owner to open; if the image provider gains credentials, AI
   concept art may be added as an optional mood layer — never as the layout source of
   truth.
+
+## D14 — Product scope: general-purpose multi-sim manager — **decided** (2027-01-01)
+
+- Context: the owner found the AMS2-only layout did not scale and wants support for a
+  variety of racing sims on Linux. The product should become a general-purpose mod and
+  ReShade manager with auto-discoverability of games and per-game specifics, designed
+  to support an unlimited number of sims. First design targets are **AMS2** and
+  **Assetto Corsa Rally (ACR)**; **Assetto Corsa (AC)** is a good later target because
+  of its modding ecosystem.
+- Decision:
+  - Expand product scope from AMS2-only to a **multi-sim, Linux-first mod & ReShade
+    manager**. The shell, navigation and core interactions must be game-agnostic;
+    adding a sim is a **game profile/adapter** (discovery, paths, mod semantics,
+    ReShade specifics, categories), not a UI fork.
+  - Games are **auto-discovered** (with manual add/rescan fallbacks), and the selected
+    game is a persistent context for all sections.
+  - **AMS2 and ACR are the first design targets**; AC is planned next. No fixed list of
+    supported sims.
+  - Implementation remains AMS2-only for now (current `core`/`cli`/`gui` unchanged).
+    Domain facts for ACR/AC are not assumed; research items R5–R10 are recorded in
+    `03-domain-notes.md` and the plan lives in `docs/06-multisim-ui-plan.md`.
+- Supersedes/amends: the AMS2-only framing in `00-vision.md` (goal G3 becomes
+  game-agnostic profiles with AMS2 as the first profile; historical text kept there
+  with an update). D2/D9/D10/D11/D12 remain valid for implementation layering and
+  safety.
+- Open follow-ups: project/app name and app id still contain “ams2” (rename undecided);
+  multi-game state schema; per-game safety/network decisions before implementation.
+
+## D15 — App structure & UI direction: ReShade Manager, Mod Manager, Mod Browser, Game info — **decided (design)** (2027-01-01)
+
+- Context: the owner described the desired layout for the multi-sim app and asked for a
+  GNOME HIG/libadwaita-style design approximating the final layout without implementing
+  it in the app.
+- Decision (design direction; UI must follow GNOME HIG and libadwaita patterns, e.g.
+  navigation split view / sidebar, header bars with primary actions, boxed
+  preference/action lists, shared rich list rows, cards where a detail panel warrants
+  them, switches, dialogs):
+  - **Shell**: persistent sidebar with a game switcher (auto-discovered games, rescan,
+    manual add) and three manager top-level sections plus an informational **Game info**
+    section (owner, 2027-01-01: game name/version, install & Proton prefix paths, Steam
+    AppID, ProtonDB/SteamDB links; paths/links open with the system defaults; read-only).
+    Game selection applies to all sections. Existing Activity model (D12) stays a single
+    global surface.
+  - **ReShade Manager**: installed/not-installed indicator; uninstall; auto-download
+    with a **searchable, scrollable version picker that scales to hundreds of
+    releases** and the recommended version preselected; edit shortcuts;
+    show/import/delete presets and select the active preset as rich list rows shared
+    with the mod sections; additional ReShade settings surfaced after research. The
+    version picker supersedes D8’s “no version picker” limitation at the design level;
+    implementation still uses pinned 6.9.1 until a separate decision updates the
+    version/checksum policy (R6).
+  - **Mod Manager**: show all mods per game as **rich list rows** (text-first: title,
+    metadata, tags/provenance, active/inactive switch, `⋯` menu, trailing go-next
+    chevron) — no card grid and no classic spreadsheet table. Images are optional and
+    never integral to the row layout. Rows keep all capabilities of the
+    earlier card design and share the preset/Mod Browser row language; import and
+    delete; select/deselect active mods; clicking a mod opens a detail page with
+    further information and a link to the original webpage **if downloaded through
+    the internal Mod Browser** (otherwise source info may be missing; never invent it).
+  - **Mod Browser**: supports multiple mod hubs (Overtake.gg first) in app-native UI
+    with search/filters adapted to each hub’s capabilities; result rows show a
+    **Download button on the list**; clicking a mod opens an info page with website
+    info (optionally the whole page itself) and a **Download button on the info page**.
+    Downloads feed the Mod Manager and record provenance for source links.
+  - Owner feedback (2027-01-01): cards rejected for presets/mods/browser results
+    (unify presentation as lists with the same capabilities); version picker cannot
+    be a short fixed list because ReShade has hundreds of versions. Follow-up the
+    same day: rows must be **text-first with images optional** (most mods and all
+    presets have no artwork), and row navigation uses the standard trailing
+    go-next chevron instead of a “Details” text link. Install is a one-time job,
+    so the installed page keeps it to a single compact row (version dropdown +
+    Download &amp; Install); a dedicated near-empty frame shows the not-installed
+    state with only the installation option active. Rows are two text lines
+    (title + tags, then metadata); “Active/Inactive” text labels are removed
+    from lists (the switch alone conveys state; the label stays on the detail
+    page).
+  - Provenance, reversibility (P6), explicit user-visible network (P5), core-first
+    layering (D9/D10) and safe extraction of untrusted downloads (P1/P2) apply.
+- Artifacts: wireframe `design/multisim-app-proposal.html`; plan, architecture sketch
+  and open questions `docs/06-multisim-ui-plan.md`; research items R5–R10 in
+  `03-domain-notes.md`. Earlier `design/preset-manager-*` mockups remain reference for
+  the preset component but are superseded as shell proposals.
+- Rationale: separates three distinct jobs, scales to unlimited games and hubs via
+  adapters, exposes download actions where users look for them, and honors GNOME
+  platform conventions.
+- Consequences: future implementation needs core game-profile/hub-adapter APIs and
+  state-schema changes with inverses and tests; browser/embedding/version-catalog
+  decisions are deliberately left open (R5–R10, `docs/06-multisim-ui-plan.md` §5).

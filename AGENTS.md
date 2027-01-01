@@ -6,13 +6,19 @@ alive: you must follow the Documentation Discipline below.**
 
 ## What this project is
 
-`ams2-tools` is a suite of tools for running and modding **Automobilista 2** (Reiza
-Studios sim racer) **on Linux**: currently a ReShade installer and an initial
-mod-manager-style GUI, with full mod/preset management planned, in the spirit of
-[AMS2CM][ams2cm] and [LeShade][leshade].
+`ams2-tools` is a suite of tools for running and modding racing sims **on Linux**,
+started with **Automobilista 2** (Reiza Studios) and now designed as a **general-purpose
+mod and ReShade manager** with game auto-discovery and per-game profiles (D14, 2027-01-01):
+AMS2 and Assetto Corsa Rally are the first design targets, Assetto Corsa next; the number
+of supported sims is unbounded. Current implementation is still AMS2-only: a ReShade
+installer and an initial mod-manager-style GUI, with full mod/preset management and the
+multi-section multi-sim layout designed/planned (ReShade Manager / Mod Manager / Mod
+Browser / Game info), in the spirit of [AMS2CM][ams2cm] and
+[LeShade][leshade].
 
 **Current phase: Phase 2 core + CLI + GUI with activity sidebar landed, including pinned
-ReShade auto-download (2026-12-25).** `core` implements the ReShade installer
+ReShade auto-download (2026-12-25); multi-sim multi-section design mocked up (2027-01-01).**
+`core` implements the ReShade installer
 (Steam/AMS2 discovery, pinned checksum-verified ReShade 6.9.1 download when no payload
 is given, payload extraction, state, transactional install/uninstall, `Session` facade,
 read-only status, and download/install progress callbacks; 69 unit tests). `cli/` is the
@@ -66,6 +72,7 @@ be able to orient themselves from these files alone. The rules:
 | Facts about AMS2, Proton/Wine, ReShade, reference projects; dev environment & execution rules | `docs/03-domain-notes.md` |
 | What has been decided / what is still open? | `docs/04-open-decisions.md` |
 | What ReShade features are covered vs. LeShade, what is missing and why? | `docs/05-reshade-parity.md` |
+| Multi-sim plan: game profiles, ReShade Manager / Mod Manager / Mod Browser / Game info, open questions | `docs/06-multisim-ui-plan.md` |
 | Documentation map and maintenance rules | `docs/README.md` |
 | UI layout proposals / wireframe mockups before implementation | `design/README.md` (D13) |
 

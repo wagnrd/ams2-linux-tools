@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ams2-tools — multi-sim app layout proposal</title>
+<style>
+  :root {
+    --accent: #3584e4;
+    --accent-strong: #1c5fbf;
+    --accent-soft: rgba(53, 132, 228, .14);
+    --window-bg: #fafafa;
+    --view-bg: #fafafa;
+    --sidebar-bg: #ebebeb;
+    --header-bg: #fafafa;
+    --card-bg: #ffffff;
+    --border: #d8d7d6;
+    --border-soft: #e8e7e6;
+    --fg: #2e3436;
+    --dim: #77767b;
+    --success: #26a269;
+    --success-bg: #e8f5ee;
+    --error: #c01c28;
+    --error-bg: #fce9ea;
+    --warning: #9c6e00;
+    --warning-bg: #fdf1d6;
+    --tbd: #6a3fb5;
+    --tbd-bg: #f1eafd;
+    --font: "Cantarell", "Inter", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: var(--font);
+    background: #171717;
+    color: #e6e6e6;
+    padding: 28px;
+    line-height: 1.35;
+  }
+  .page-head { max-width: 1220px; margin: 0 auto 30px; }
+  .page-head h1 { font-size: 19px; font-weight: 700; margin-bottom: 7px; }
+  .page-head p { font-size: 12px; color: #b8b8b8; max-width: 980px; }
+  .page-head p + p { margin-top: 6px; }
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: 11px; color: #999; }
+
+  .frame { max-width: 1220px; margin: 0 auto 46px; scroll-margin-top: 24px; }
+  .frame-head { margin-bottom: 10px; }
+  .frame-head h2 { font-size: 15px; font-weight: 700; color: #f2f2f2; margin-bottom: 4px; }
+  .frame-head p { font-size: 12px; color: #a9a9a9; max-width: 1040px; }
+
+  /* --- fake GNOME / libadwaita window --- */
+  .window {
+    background: var(--window-bg);
+    color: var(--fg);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 12px 44px rgba(0, 0, 0, .52);
+    border: 1px solid #3b3b3b;
+  }
+  .window.study { max-width: 430px; }
+  .split { display: flex; }
+  .window.study .split { min-height: 520px; }
+  .window.study .sidebar { width: 100%; flex: 1; border-right: 0; }
+
+  /* --- sidebar (AdwNavigationSplitView sidebar) --- */
+  .sidebar {
+    width: 258px;
+    flex: 0 0 258px;
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+  .side-head {
+    height: 47px;
+    flex: 0 0 47px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px 0 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .side-title { font-size: 13px; font-weight: 700; }
+  .win-controls { display: flex; gap: 6px; align-items: center; }
+  .wc { width: 12px; height: 12px; border-radius: 50%; }
+  .wc.min { background: #e5b24b; }
+  .wc.max { background: #57c457; }
+  .wc.close { background: #e95d5a; }
+  .side-scroll {
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+  .game-switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: #f7f7f6;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .game-tile {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: #dbe7fb;
+    color: var(--accent-strong);
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .game-tile.acr { background: #fbe6d7; color: #9a4a12; }
+  .game-tile.ac { background: #e4eadb; color: #3d6a2a; }
+  .game-meta { flex: 1; min-width: 0; }
+  .game-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game-sub { font-size: 10px; color: var(--dim); margin-top: 1px; }
+  .chev { color: var(--dim); flex-shrink: 0; display: grid; place-items: center; }
+
+  .game-menu {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .14);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .menu-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--dim);
+    padding: 4px 8px 3px;
+  }
+  .game-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  .game-option.selected { background: var(--accent-soft); }
+  .game-option.muted { opacity: .58; }
+  .game-option .tile-s {
+    width: 26px; height: 26px; border-radius: 7px; flex-shrink: 0;
+    display: grid; place-items: center; font-size: 9px; font-weight: 800;
+    background: #dbe7fb; color: var(--accent-strong);
+  }
+  .game-option .tile-s.acr { background: #fbe6d7; color: #9a4a12; }
+  .game-option .tile-s.ac { background: #e4eadb; color: #3d6a2a; }
+  .game-option .g-main { flex: 1; min-width: 0; }
+  .game-option .g-name { font-size: 12px; font-weight: 600; }
+  .game-option .g-sub { font-size: 10px; color: var(--dim); }
+  .menu-sep { height: 1px; background: var(--border-soft); margin: 4px 4px; }
+  .menu-action {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; border-radius: 8px; font-size: 12px;
+  }
+
+  .nav-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--dim);
+    padding: 6px 8px 2px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .nav-item.active { background: var(--accent-soft); color: var(--accent-strong); }
+  .nav-item .ico { color: inherit; }
+  .side-foot {
+    padding: 9px 14px;
+    border-top: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--dim);
+  }
+
+  /* --- main content area (AdwToolbarView) --- */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--view-bg); }
+  .main-head {
+    height: 47px;
+    flex: 0 0 47px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--header-bg);
+  }
+  .head-left { display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; }
+  .head-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
+  .head-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+
+  /* --- buttons, pills, common controls --- */
+  .ico { width: 16px; height: 16px; flex-shrink: 0; }
+  .ico.sm { width: 14px; height: 14px; }
+  .btn {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    height: 31px;
+    padding: 0 12px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #f1f1f0;
+    color: var(--fg);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .btn.suggested { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.destructive { background: var(--error); border-color: var(--error); color: #fff; }
+  .btn.destructive-text { background: transparent; border-color: transparent; color: var(--error); }
+  .btn.flat { background: transparent; border-color: transparent; }
+  .btn.small { height: 26px; padding: 0 9px; font-size: 11px; border-radius: 6px; }
+  .btn.full { width: 100%; }
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--fg);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .icon-btn.boxed { background: #f1f1f0; border-color: var(--border); }
+  .icon-btn.small { width: 26px; height: 26px; }
+  .activity-btn {
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #f1f1f0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--fg);
+  }
+  .pie {
+    width: 16px; height: 16px; border-radius: 50%;
+    background: conic-gradient(var(--accent) 62%, #d5d4d3 0);
+    position: relative;
+    flex-shrink: 0;
+  }
+  .pie::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #f1f1f0; }
+  .pill {
+    font-size: 10px; font-weight: 600;
+    padding: 2px 8px; border-radius: 999px;
+    background: #ededec; color: var(--dim); white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .pill.accent { background: var(--accent-soft); color: var(--accent-strong); }
+  .pill.success { background: var(--success-bg); color: #146b43; }
+  .pill.tbd { background: var(--tbd-bg); color: var(--tbd); }
+  .kbd {
+    font-family: ui-monospace, "Cantarell Mono", monospace;
+    font-size: 10px;
+    background: #f0f0ef;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 2px 7px;
+    color: var(--fg);
+  }
+  .switch {
+    width: 34px; height: 20px; border-radius: 999px;
+    background: #c9c8c7; position: relative; flex-shrink: 0; display: inline-block;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { left: 16px; }
+  .radio {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 2px solid #b7b6b5;
+    display: inline-grid; place-items: center; flex-shrink: 0;
+  }
+  .radio.on { border-color: var(--accent); }
+  .radio.on::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .radio.sm { width: 14px; height: 14px; border-width: 1.5px; }
+  .radio.sm.on::after { width: 6px; height: 6px; }
+
+  /* --- content / AdwPreferencesGroup patterns --- */
+  .view { flex: 1; min-width: 0; padding: 18px 22px 24px; background: var(--view-bg); }
+  .clamp { max-width: 690px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  .group-head {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 10px; margin-bottom: 6px; padding: 0 2px;
+  }
+  .group-title { font-size: 12px; font-weight: 700; }
+  .group-desc { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; }
+  .boxed-list { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; min-height: 44px;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 12px;
+  }
+  .row:last-child { border-bottom: 0; }
+  .row.selected { background: #f4f8fe; }
+  .r-main { flex: 1; min-width: 0; }
+  .r-title { font-weight: 600; }
+  .r-sub { font-size: 11px; color: var(--dim); margin-top: 1px; }
+  .leading-icon {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: #eeeff0; color: var(--dim);
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .banner {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--card-bg);
+  }
+  .banner.success { border-color: #b7dfc9; background: #f1f9f4; }
+  .status-ico {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: var(--success-bg); color: var(--success);
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .hint { font-size: 11px; color: var(--dim); margin: 6px 2px 0; }
+  .actions-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  .search-entry {
+    display: flex; align-items: center; gap: 8px;
+    height: 34px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: #fff; color: var(--dim); font-size: 12px;
+    flex: 1; min-width: 180px;
+  }
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .dropdown {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 31px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 7px;
+    background: #f1f1f0; font-size: 12px; font-weight: 600;
+  }
+
+  /* --- unified rich-list rows (presets, mods, browser results) --- */
+  .item-list { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .item-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; border-bottom: 1px solid var(--border-soft);
+    font-size: 12px;
+  }
+  .item-row:last-child { border-bottom: 0; }
+  .item-row.selected { background: #f4f8fe; }
+  /* Images are optional: rows are text-first and never depend on a thumbnail.
+     When artwork exists it may appear as an optional leading tile; the layout
+     below is the no-image case and stays complete on its own. */
+  .item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  /* two-line rows: line 1 = title + tags, line 2 = metadata */
+  .item-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .item-head .item-title { flex: 0 1 auto; }
+  .item-head .item-tags { flex-shrink: 0; flex-wrap: nowrap; overflow: hidden; }
+  .item-title { font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-sub { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-tags { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .item-suffix { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .item-row.inactive .item-title { color: #5f5d5b; }
+  .tag-row { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+  .tag { font-size: 9px; padding: 2px 6px; border-radius: 999px; background: #f0f0ef; color: var(--dim); white-space: nowrap; }
+  .switch-label { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--fg); white-space: nowrap; }
+  .row-chev { color: var(--dim); display: grid; place-items: center; flex-shrink: 0; }
+
+  /* --- scalable ReShade version picker (searchable + scrollable) --- */
+  .version-popover { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; }
+  .version-search {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-bottom: 1px solid var(--border-soft);
+    font-size: 12px; color: var(--dim);
+  }
+  .version-filter-row {
+    display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    padding: 7px 10px; border-bottom: 1px solid var(--border-soft);
+  }
+  .version-scroll { position: relative; max-height: 212px; overflow: hidden; }
+  .version-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 24px 7px 12px; border-bottom: 1px solid var(--border-soft);
+    font-size: 12px;
+  }
+  .version-row:last-child { border-bottom: 0; }
+  .version-row.selected { background: #f4f8fe; }
+  .version-row .r-title { font-size: 12px; }
+  .version-row .pill { font-size: 9px; padding: 1px 6px; }
+  .v-meta { font-size: 10px; color: var(--dim); margin-left: auto; white-space: nowrap; }
+  .version-foot {
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 6px 10px; border-top: 1px solid var(--border);
+    background: #fafafa; font-size: 10px; color: var(--dim);
+  }
+  .fake-scroll { position: absolute; right: 4px; top: 5px; bottom: 5px; width: 6px; border-radius: 3px; background: #eeeeed; }
+  .fake-scroll-thumb { width: 100%; height: 18%; border-radius: 3px; background: #bcbbba; }
+
+  /* --- detail pages --- */
+  .hero-card { display: flex; gap: 16px; padding: 16px; align-items: stretch; }
+  /* Artwork is optional: the hero is a text-first header. If a hub provides an
+     image it may be added as an optional leading tile without changing layout. */
+  .hero-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .hero-title { font-size: 18px; font-weight: 800; line-height: 1.2; }
+  .hero-sub { font-size: 12px; color: var(--dim); }
+  .hero-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
+  .two-col { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .description { font-size: 12px; color: var(--fg); line-height: 1.5; }
+  .embed-frame { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; }
+  .embed-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; background: #f1f1f0; border-bottom: 1px solid var(--border);
+    font-size: 10px; color: var(--dim);
+  }
+  .embed-url {
+    flex: 1; background: #fff; border: 1px solid var(--border);
+    border-radius: 6px; padding: 3px 8px; font-size: 10px; color: var(--dim);
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .embed-body { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .embed-title { font-size: 14px; font-weight: 700; }
+  .embed-line { height: 7px; border-radius: 4px; background: #ececeb; }
+  .embed-line.w80 { width: 80%; }
+  .embed-line.w65 { width: 65%; }
+  .embed-line.w50 { width: 50%; }
+  .browser-controls { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .filter-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .result-caption { font-size: 11px; color: var(--dim); margin: 0 2px 8px; display: flex; justify-content: space-between; gap: 10px; }
+  .stats-row { display: flex; gap: 10px; align-items: center; font-size: 10px; color: var(--dim); flex-wrap: wrap; }
+
+  .notes {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 20px; margin-top: 10px;
+    font-size: 11px; color: #b4b4b4;
+  }
+  .notes div { padding-left: 11px; position: relative; }
+  .notes div::before { content: "•"; position: absolute; left: 0; color: #6f6f6f; }
+  .legend .pill { background: #2a2a2a; color: #d0d0d0; }
+  .legend .pill.accent { background: #24364f; color: #9cc5f8; }
+  .legend .pill.tbd { background: #35294d; color: #c8b2f3; }
+</style>
+</head>
+<body>
+<header class="page-head">
+  <h1>ams2-tools — multi-sim app layout proposal</h1>
+  <p><strong>Wireframe mock only.</strong> The real app is GTK4/libadwaita; spacing, colors and glyphs approximate the Adwaita light style. Layout follows GNOME HIG / libadwaita patterns: an <em>AdwNavigationSplitView</em> shell with persistent sidebar, centered header-bar titles with primary actions on the right, boxed preference lists (<em>AdwPreferencesGroup</em> / <em>AdwActionRow</em>), rich list rows shared by presets, mods and browser results, switches, pills and standard confirmation dialogs. It is not the shipped UI.</p>
+  <p>Scope (decisions D14/D15): one general-purpose Linux mod + ReShade manager for unlimited racing sims, with auto-discovery and per-sim profiles. First design targets are <strong>Automobilista 2</strong> and <strong>Assetto Corsa Rally</strong>; Assetto Corsa is the next planned profile. Requirements, architecture sketch and open questions live in <code>docs/06-multisim-ui-plan.md</code>.</p>
+  <div class="legend">
+    <span>Legend:</span>
+    <span class="pill accent">Design proposal</span>
+    <span class="pill tbd">Open question / TBD</span>
+    <span>Sample game/mod names and metadata are illustrative.</span>
+  </div>
+</header>
+
+<!-- FRAME 1: SHELL & GAME SWITCHER -->
+<section class="frame" id="shell">
+  <div class="frame-head">
+    <h2>1 · Shell — game switcher &amp; the three sections</h2>
+    <p>Sidebar study for the persistent <em>AdwNavigationSplitView</em> sidebar. The game selector at the top sets the context for all three sections; adding support for another sim adds a game profile, not a new layout. The menu is shown expanded here as a study; in libadwaita it opens as a popover from the game-switch row.</p>
+  </div>
+  <div class="window study">
+    <div class="split">
+      <div class="sidebar">
+        <div class="side-head">
+          <span class="side-title">Racing Sim Manager</span>
+          <div class="win-controls"><span class="wc min"></span><span class="wc max"></span><span class="wc close"></span></div>
+        </div>
+        <div class="side-scroll">
+          <div class="game-switch">
+            <div class="game-tile">A2</div>
+            <div class="game-meta">
+              <div class="game-name">Automobilista 2</div>
+              <div class="game-sub">Steam · auto-detected</div>
+            </div>
+            <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+          </div>
+
+          <div class="game-menu">
+            <div class="menu-label">Games</div>
+            <div class="game-option selected">
+              <span class="tile-s">A2</span>
+              <div class="g-main"><div class="g-name">Automobilista 2</div><div class="g-sub">Steam · auto-detected</div></div>
+              <span class="pill accent">Current</span>
+            </div>
+            <div class="game-option">
+              <span class="tile-s acr">AR</span>
+              <div class="g-main"><div class="g-name">Assetto Corsa Rally</div><div class="g-sub">Steam · auto-detected</div></div>
+            </div>
+            <div class="game-option muted">
+              <span class="tile-s ac">AC</span>
+              <div class="g-main"><div class="g-name">Assetto Corsa</div><div class="g-sub">Next planned profile</div></div>
+              <span class="pill tbd">Later</span>
+            </div>
+            <div class="menu-sep"></div>
+            <div class="menu-action">
+              <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v2.8h-2.8"/></svg>
+              <span>Rescan games</span>
+            </div>
+            <div class="menu-action">
+              <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3 8h10"/></svg>
+              <span>Add game manually…</span>
+            </div>
+          </div>
+
+          <div class="nav-label">Manager</div>
+          <div class="nav-item active">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none"/></svg>
+            <span>ReShade Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>
+            <span>Mod Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+            <span>Mod Browser</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.4v3.6M8 5.1v.2"/></svg>
+            <span>Game info</span>
+          </div>
+        </div>
+        <div class="side-foot">Auto-discovery · 2 installed · 3 profiles known</div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div>Game context is global: switching games re-targets ReShade, mods and browser results.</div>
+    <div>Auto-discovered sims list first; “Rescan games” and “Add game manually…” are HIG fallbacks.</div>
+    <div>Three manager sections plus the informational Game info page are added to the sidebar; game support scales via profiles.</div>
+    <div>Menu uses a popover/menu-button pattern; no permanent game-management screen is needed.</div>
+  </div>
+</section>
+
+<!-- FRAME 2: RESHADE MANAGER -->
+<section class="frame" id="reshade">
+  <div class="frame-head">
+    <h2>2 · ReShade Manager</h2>
+    <p>Per-game ReShade control using a classic libadwaita preferences-page layout (<em>AdwPreferencesPage</em> with a centered clamp): status banner, a compact one-time install row (version dropdown + Download &amp; Install), rich-list presets matching the mod rows, shortcuts and further settings. The dropdown’s open state — searchable, hundreds of releases — is studied in the small window below.</p>
+  </div>
+  <div class="window">
+    <div class="split">
+      <div class="sidebar">
+        <div class="side-head">
+          <span class="side-title">Racing Sim Manager</span>
+          <div class="win-controls"><span class="wc min"></span><span class="wc max"></span><span class="wc close"></span></div>
+        </div>
+        <div class="side-scroll">
+          <div class="game-switch">
+            <div class="game-tile">A2</div>
+            <div class="game-meta"><div class="game-name">Automobilista 2</div><div class="game-sub">Steam · auto-detected</div></div>
+            <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+          </div>
+          <div class="nav-label">Manager</div>
+          <div class="nav-item active">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none"/></svg>
+            <span>ReShade Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>
+            <span>Mod Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+            <span>Mod Browser</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.4v3.6M8 5.1v.2"/></svg>
+            <span>Game info</span>
+          </div>
+        </div>
+        <div class="side-foot">Auto-discovery · 2 installed · 3 profiles known</div>
+      </div>
+
+      <div class="main">
+        <div class="main-head">
+          <div class="head-left"></div>
+          <div class="head-title">ReShade Manager</div>
+          <div class="head-right">
+            <div class="activity-btn"><span class="pie"></span><span>62%</span></div>
+            <button class="icon-btn"><svg class="ico" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
+          </div>
+        </div>
+
+        <div class="view">
+          <div class="clamp">
+            <div class="banner success">
+              <div class="status-ico">
+                <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-6"/></svg>
+              </div>
+              <div class="r-main">
+                <div class="r-title">ReShade 6.9.1 is installed</div>
+                <div class="r-sub">Automobilista 2 · dxgi.dll · checksum verified</div>
+              </div>
+              <span class="pill success">Installed</span>
+              <button class="btn small destructive-text">Uninstall…</button>
+            </div>
+
+            <div>
+              <div class="group-head">
+                <div>
+                  <div class="group-title">ReShade version</div>
+                  <div class="group-desc">One-time setup: pick a release and install it. The dropdown opens a searchable list of every release; the game-recommended version is preselected.</div>
+                </div>
+                <span class="pill success">Installed</span>
+              </div>
+              <div class="card" style="padding:12px;">
+                <div class="actions-row">
+                  <div class="dropdown" style="background:#fff; height:34px;">
+                    ReShade 6.9.1
+                    <span class="pill accent">Recommended</span>
+                    <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+                  </div>
+                  <button class="btn suggested">
+                    <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+                    Download &amp; Install
+                  </button>
+                  <button class="btn">Install from File…</button>
+                </div>
+              </div>
+              <p class="hint">Installing is a one-time job, so it stays a single compact row. The dropdown opens a searchable, virtualised list of all 1,184 releases (open-state study below); catalog/checksum trust remains open (R6).</p>
+            </div>
+
+            <div>
+              <div class="group-head">
+                <div>
+                  <div class="group-title">Presets</div>
+                  <div class="group-desc">Select the active preset, import a new one, or delete an existing preset. Uses the same rich-list rows as Mod Manager and Mod Browser.</div>
+                </div>
+                <button class="btn small">
+                  <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3 8h10"/></svg>
+                  Import Preset…
+                </button>
+              </div>
+              <div class="item-list">
+                <div class="item-row selected">
+                  <span class="radio on"></span>
+                  <div class="item-main">
+                    <div class="item-head">
+                      <div class="item-title">Cinematic.ini</div>
+                      <div class="item-tags"><span class="tag">User preset</span><span class="tag">Local file</span></div>
+                    </div>
+                    <div class="item-sub">8 shaders · active preset for Automobilista 2</div>
+                  </div>
+                  <div class="item-suffix">
+                    <span class="pill success">Active</span>
+                    <button class="icon-btn small">
+                      <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="item-row">
+                  <span class="radio"></span>
+                  <div class="item-main">
+                    <div class="item-head">
+                      <div class="item-title">Natural.ini</div>
+                      <div class="item-tags"><span class="tag">User preset</span></div>
+                    </div>
+                    <div class="item-sub">5 shaders</div>
+                  </div>
+                  <div class="item-suffix">
+                    <button class="icon-btn small">
+                      <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="item-row">
+                  <span class="radio"></span>
+                  <div class="item-main">
+                    <div class="item-head">
+                      <div class="item-title">Vibrant.ini</div>
+                      <div class="item-tags"><span class="tag">Imported</span></div>
+                    </div>
+                    <div class="item-sub">4 shaders</div>
+                  </div>
+                  <div class="item-suffix">
+                    <button class="icon-btn small">
+                      <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <p class="hint">Choosing a radio row activates that preset; delete uses the trash action with confirmation.</p>
+            </div>
+
+            <div>
+              <div class="group-head">
+                <div>
+                  <div class="group-title">Shortcuts</div>
+                  <div class="group-desc">Edit the ReShade overlay key bindings.</div>
+                </div>
+              </div>
+              <div class="boxed-list">
+                <div class="row">
+                  <div class="r-main"><div class="r-title">Toggle overlay</div><div class="r-sub">Show or hide the ReShade overlay</div></div>
+                  <span class="kbd">Home</span>
+                  <button class="btn small">Edit</button>
+                </div>
+                <div class="row">
+                  <div class="r-main"><div class="r-title">Toggle effects</div><div class="r-sub">Enable or disable all effects</div></div>
+                  <span class="kbd">Unset</span>
+                  <button class="btn small">Set</button>
+                </div>
+                <div class="row">
+                  <div class="r-main"><div class="r-title">Reload preset</div><div class="r-sub">Re-read the active preset from disk</div></div>
+                  <span class="kbd">Unset</span>
+                  <button class="btn small">Set</button>
+                </div>
+              </div>
+              <p class="hint">Key-capture dialog; duplicate bindings are rejected. Exact ReShade shortcut support to verify (R7).</p>
+            </div>
+
+            <div>
+              <div class="group-head">
+                <div>
+                  <div class="group-title">ReShade settings</div>
+                  <div class="group-desc">Game-profile values and further configuration surfaces.</div>
+                </div>
+              </div>
+              <div class="boxed-list">
+                <div class="row">
+                  <div class="r-main"><div class="r-title">ReShade configuration</div><div class="r-sub">Edit ReShade.ini settings in a dedicated form</div></div>
+                  <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+                </div>
+                <div class="row">
+                  <div class="r-main"><div class="r-title">Shader search folders</div><div class="r-sub">reshade-shaders/Shaders · reshade-shaders/Textures</div></div>
+                  <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+                </div>
+                <div class="row">
+                  <div class="r-main"><div class="r-title">Proxy DLL</div><div class="r-sub">Managed by the game profile</div></div>
+                  <span class="pill">dxgi.dll (AMS2)</span>
+                </div>
+                <div class="row">
+                  <div class="r-main"><div class="r-title">Other ReShade options</div><div class="r-sub">Additional safe settings to be identified</div></div>
+                  <span class="pill tbd">Research</span>
+                </div>
+              </div>
+              <p class="hint">The complete list of ReShade settings to expose is an open research item (R7).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="window study" style="margin-top:16px;">
+    <div class="embed-bar"><span>Version dropdown — open state (study)</span></div>
+    <div class="version-search">
+      <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+      <span style="color:var(--fg);">Search 1,184 releases…</span>
+      <span class="kbd" style="margin-left:auto;">Esc</span>
+    </div>
+    <div class="version-filter-row">
+      <span class="pill accent">All releases</span>
+      <span class="pill">Installed</span>
+      <span class="pill">Recommended first</span>
+    </div>
+    <div class="version-scroll">
+      <div class="version-row selected">
+        <span class="radio sm on"></span>
+        <span class="r-title">ReShade 6.9.1</span>
+        <span class="pill accent">Recommended</span>
+        <span class="pill success">Installed</span>
+        <span class="v-meta">2026-11-18</span>
+      </div>
+      <div class="version-row">
+        <span class="radio sm"></span>
+        <span class="r-title">ReShade 6.9.0</span>
+        <span class="v-meta">2026-10-02</span>
+      </div>
+      <div class="version-row">
+        <span class="radio sm"></span>
+        <span class="r-title">ReShade 6.8.0</span>
+        <span class="v-meta">2026-05-21</span>
+      </div>
+      <div class="version-row">
+        <span class="radio sm"></span>
+        <span class="r-title">ReShade 6.7.1</span>
+        <span class="v-meta">2026-01-09</span>
+      </div>
+      <div class="version-row">
+        <span class="radio sm"></span>
+        <span class="r-title">ReShade 6.7.0</span>
+        <span class="v-meta">2025-11-14</span>
+      </div>
+      <div class="version-row">
+        <span class="radio sm"></span>
+        <span class="r-title">ReShade 6.6.2</span>
+        <span class="v-meta">2025-08-30</span>
+      </div>
+      <div class="version-row">
+        <span class="radio sm"></span>
+        <span class="r-title">ReShade 6.6.1</span>
+        <span class="v-meta">2025-07-11</span>
+      </div>
+      <div class="fake-scroll"><div class="fake-scroll-thumb"></div></div>
+    </div>
+    <div class="version-foot">
+      <span>1,184 releases in catalog · virtualised list</span>
+      <span>↑/↓ navigate · Enter select · type to filter</span>
+    </div>
+  </div>
+  <div class="notes">
+    <div>Installed state is always visible: banner, status pill and row badge; uninstall is explicit and confirmed.</div>
+    <div>The one-time install stays a single compact row (version dropdown + Download &amp; Install); the dropdown opens a searchable, virtualised list of all releases (study window below), recommended preselected and installed marked.</div>
+    <div>Presets use the same rich-list rows as Mod Manager and Mod Browser; radio selects the active preset; import/delete are row-local actions.</div>
+    <div>Shortcuts and settings use boxed <em>AdwActionRow</em> lists; per-game values come from the game profile.</div>
+    <div>Version picker extends D8’s single pinned version at the design level (see D15); catalog source and checksum trust policy need a decision before implementation (R6).</div>
+    <div>“Other ReShade options” stays visible as an honest research placeholder, not invented settings.</div>
+  </div>
+</section>
+
+<!-- FRAME 3: RESHADE MANAGER — NOT INSTALLED -->
+<section class="frame" id="reshade-not-installed">
+  <div class="frame-head">
+    <h2>3 · ReShade Manager — not installed</h2>
+    <p>The same page when the game has no managed ReShade: blank/greyed out with just the installation option. Presets, shortcuts and further settings only appear after a successful install.</p>
+  </div>
+  <div class="window">
+    <div class="split">
+      <div class="sidebar">
+        <div class="side-head">
+          <span class="side-title">Racing Sim Manager</span>
+          <div class="win-controls"><span class="wc min"></span><span class="wc max"></span><span class="wc close"></span></div>
+        </div>
+        <div class="side-scroll">
+          <div class="game-switch">
+            <div class="game-tile">A2</div>
+            <div class="game-meta"><div class="game-name">Automobilista 2</div><div class="game-sub">Steam · auto-detected</div></div>
+            <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+          </div>
+          <div class="nav-label">Manager</div>
+          <div class="nav-item active">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none"/></svg>
+            <span>ReShade Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>
+            <span>Mod Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+            <span>Mod Browser</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.4v3.6M8 5.1v.2"/></svg>
+            <span>Game info</span>
+          </div>
+        </div>
+        <div class="side-foot">Auto-discovery · 2 installed · 3 profiles known</div>
+      </div>
+
+      <div class="main">
+        <div class="main-head">
+          <div class="head-left"></div>
+          <div class="head-title">ReShade Manager</div>
+          <div class="head-right">
+            <div class="activity-btn">
+              <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+              <span>Activity</span>
+            </div>
+            <button class="icon-btn"><svg class="ico" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
+          </div>
+        </div>
+
+        <div class="view">
+          <div class="clamp">
+            <div class="banner">
+              <div class="status-ico" style="background:#ededec; color:var(--dim);">
+                <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+              </div>
+              <div class="r-main">
+                <div class="r-title">ReShade is not installed</div>
+                <div class="r-sub">Automobilista 2 · nothing managed yet</div>
+              </div>
+            </div>
+
+            <div>
+              <div class="group-head">
+                <div>
+                  <div class="group-title">Install ReShade</div>
+                  <div class="group-desc">Pick a release and install it; the game-recommended version is preselected.</div>
+                </div>
+              </div>
+              <div class="card" style="padding:12px;">
+                <div class="actions-row">
+                  <div class="dropdown" style="background:#fff; height:34px;">
+                    ReShade 6.9.1
+                    <span class="pill accent">Recommended</span>
+                    <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+                  </div>
+                  <button class="btn suggested">
+                    <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+                    Download &amp; Install
+                  </button>
+                  <button class="btn">Install from File…</button>
+                </div>
+              </div>
+              <p class="hint">The rest of this page stays empty/greyed until the install finishes; nothing else is offered. After installing, the page swaps to the installed layout (frame 2).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div>The not-installed page is intentionally near-empty: only the installation option is active; no disabled clutter.</div>
+    <div>Same version dropdown as the installed page: searchable, covers all releases, recommended preselected.</div>
+    <div>After a successful install the page swaps to the installed layout: banner, presets, shortcuts, settings.</div>
+    <div>Uninstall (from the installed page) returns here, behind a confirmation dialog (P1/P6).</div>
+  </div>
+</section>
+
+<!-- FRAME 4: MOD MANAGER -->
+<section class="frame" id="mods">
+  <div class="frame-head">
+    <h2>4 · Mod Manager</h2>
+    <p>Rich list rows instead of cards or spreadsheet columns. Rows are two lines and text-first (images optional): title + tags on line one, metadata on line two; the suffix carries the switch (no “Active/Inactive” text in lists), the ⋯ menu and a trailing go-next chevron — the standard GTK4 affordance for “opens a page”. Clicking the row body opens the mod detail page. Primary action “Import Mods…” sits in the header bar.</p>
+  </div>
+  <div class="window">
+    <div class="split">
+      <div class="sidebar">
+        <div class="side-head">
+          <span class="side-title">Racing Sim Manager</span>
+          <div class="win-controls"><span class="wc min"></span><span class="wc max"></span><span class="wc close"></span></div>
+        </div>
+        <div class="side-scroll">
+          <div class="game-switch">
+            <div class="game-tile">A2</div>
+            <div class="game-meta"><div class="game-name">Automobilista 2</div><div class="game-sub">Steam · auto-detected</div></div>
+            <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+          </div>
+          <div class="nav-label">Manager</div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none"/></svg>
+            <span>ReShade Manager</span>
+          </div>
+          <div class="nav-item active">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>
+            <span>Mod Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+            <span>Mod Browser</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.4v3.6M8 5.1v.2"/></svg>
+            <span>Game info</span>
+          </div>
+        </div>
+        <div class="side-foot">Auto-discovery · 2 installed · 3 profiles known</div>
+      </div>
+
+      <div class="main">
+        <div class="main-head">
+          <div class="head-left"></div>
+          <div class="head-title">Mod Manager</div>
+          <div class="head-right">
+            <div class="activity-btn">
+              <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+              <span>Activity</span>
+            </div>
+            <button class="btn suggested">
+              <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3 8h10"/></svg>
+              Import Mods…
+            </button>
+            <button class="icon-btn"><svg class="ico" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
+          </div>
+        </div>
+
+        <div class="view">
+          <div class="toolbar">
+            <div class="search-entry">
+              <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+              <span>Search mods…</span>
+            </div>
+            <div class="dropdown">All categories <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span></div>
+            <div class="dropdown">All states <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span></div>
+          </div>
+          <div class="result-caption"><span>6 mods · 2 active</span><span>Showing for Automobilista 2 · categories from game profile</span></div>
+
+          <div class="item-list">
+            <div class="item-row">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">Mountain Pass Track Pack</div>
+                  <div class="item-tags"><span class="tag">Track</span><span class="tag">Overtake.gg</span><span class="tag">via Mod Browser</span></div>
+                </div>
+                <div class="item-sub">v1.2 · 245 MB</div>
+              </div>
+              <div class="item-suffix">
+<span class="switch on"></span>
+                <button class="icon-btn small"><svg class="ico sm" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/></svg></button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+
+            <div class="item-row">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">GT3 Livery Collection</div>
+                  <div class="item-tags"><span class="tag">Skins</span><span class="tag">Imported</span><span class="tag">No source page</span></div>
+                </div>
+                <div class="item-sub">v2.0 · 118 MB</div>
+              </div>
+              <div class="item-suffix">
+<span class="switch on"></span>
+                <button class="icon-btn small"><svg class="ico sm" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/></svg></button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+
+            <div class="item-row inactive">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">Clean HUD Overlay</div>
+                  <div class="item-tags"><span class="tag">HUD</span><span class="tag">Imported</span><span class="tag">No source page</span></div>
+                </div>
+                <div class="item-sub">v1.0 · 12 MB</div>
+              </div>
+              <div class="item-suffix">
+                <span class="switch"></span>
+                <button class="icon-btn small"><svg class="ico sm" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/></svg></button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+
+            <div class="item-row inactive">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">Engine Audio Overhaul</div>
+                  <div class="item-tags"><span class="tag">Sound</span><span class="tag">Imported</span><span class="tag">No source page</span></div>
+                </div>
+                <div class="item-sub">v0.9 · 64 MB</div>
+              </div>
+              <div class="item-suffix">
+                <span class="switch"></span>
+                <button class="icon-btn small"><svg class="ico sm" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/></svg></button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+
+            <div class="item-row inactive">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">Rally Stage Pack</div>
+                  <div class="item-tags"><span class="tag">Stages</span><span class="tag">Imported</span><span class="tag">No source page</span></div>
+                </div>
+                <div class="item-sub">v1.1 · 310 MB</div>
+              </div>
+              <div class="item-suffix">
+                <span class="switch"></span>
+                <button class="icon-btn small"><svg class="ico sm" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/></svg></button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+
+            <div class="item-row inactive">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">Classic Cars Pack</div>
+                  <div class="item-tags"><span class="tag">Cars</span><span class="tag">Imported</span><span class="tag">No source page</span></div>
+                </div>
+                <div class="item-sub">v1.0 · 402 MB</div>
+              </div>
+              <div class="item-suffix">
+                <span class="switch"></span>
+                <button class="icon-btn small"><svg class="ico sm" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/></svg></button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div>All installed mods for the selected game are shown as rich list rows shared with ReShade presets and Mod Browser results; no cards and no spreadsheet columns.</div>
+    <div>Two-line rows: title + tags on line one, metadata on line two. The suffix keeps the switch (no “Active/Inactive” text in lists — the label lives on the detail page), the ⋯ menu and the chevron. No image is required for the row layout.</div>
+    <div>“Import Mods…” opens a file chooser (multi-select); drag-and-drop can be added as a shortcut.</div>
+    <div>Delete lives in the row menu (⋯) and on the detail page, always with a confirmation dialog.</div>
+    <div>Provenance tags are shown on every row: “via Mod Browser” + source vs “Imported” + “No source page”.</div>
+    <div>Categories and enable/disable semantics are supplied by the per-game profile (R10).</div>
+  </div>
+</section>
+
+<!-- FRAME 5: MOD DETAIL -->
+<section class="frame" id="mod-detail">
+  <div class="frame-head">
+    <h2>5 · Mod Manager — mod detail page</h2>
+    <p>Opened by clicking a mod row (standard libadwaita navigation page with back button). Shows full information, active toggle, delete action, and — when provenance exists — a link to the original webpage where the mod was downloaded.</p>
+  </div>
+  <div class="window">
+    <div class="split">
+      <div class="sidebar">
+        <div class="side-head">
+          <span class="side-title">Racing Sim Manager</span>
+          <div class="win-controls"><span class="wc min"></span><span class="wc max"></span><span class="wc close"></span></div>
+        </div>
+        <div class="side-scroll">
+          <div class="game-switch">
+            <div class="game-tile">A2</div>
+            <div class="game-meta"><div class="game-name">Automobilista 2</div><div class="game-sub">Steam · auto-detected</div></div>
+            <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+          </div>
+          <div class="nav-label">Manager</div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none"/></svg>
+            <span>ReShade Manager</span>
+          </div>
+          <div class="nav-item active">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>
+            <span>Mod Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+            <span>Mod Browser</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.4v3.6M8 5.1v.2"/></svg>
+            <span>Game info</span>
+          </div>
+        </div>
+        <div class="side-foot">Auto-discovery · 2 installed · 3 profiles known</div>
+      </div>
+
+      <div class="main">
+        <div class="main-head">
+          <div class="head-left">
+            <button class="icon-btn"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8 10 12.5"/></svg></button>
+          </div>
+          <div class="head-title">Mod Details</div>
+          <div class="head-right">
+            <div class="activity-btn">
+              <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+              <span>Activity</span>
+            </div>
+            <button class="icon-btn"><svg class="ico" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
+          </div>
+        </div>
+
+        <div class="view">
+          <div class="clamp">
+            <div class="card hero-card">
+              <div class="hero-body">
+                <div class="hero-title">Mountain Pass Track Pack</div>
+                <div class="hero-sub">Tracks · v1.2 · 245 MB · Automobilista 2</div>
+                <div class="tag-row">
+                  <span class="tag">Track</span>
+                  <span class="tag">Overtake.gg</span>
+                  <span class="pill success">Active</span>
+                </div>
+                <div class="hero-actions">
+                  <span class="switch-label"><span class="switch on"></span> Active</span>
+                  <div class="actions-row" style="margin-left:auto;">
+                    <button class="btn suggested">
+                      Open Original Page
+                      <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h3.5v3.5M13 3l-6 6M7 4H4.5A1.5 1.5 0 0 0 3 5.5v6A1.5 1.5 0 0 0 4.5 13h6a1.5 1.5 0 0 0 1.5-1.5V9"/></svg>
+                    </button>
+                    <button class="btn destructive">Delete Mod…</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="two-col">
+              <div>
+                <div class="group-head"><div class="group-title">About this mod</div></div>
+                <div class="card" style="padding:14px;">
+                  <p class="description">A fictional sample mod description. The detail page shows the description recorded with the mod, its installed files summary and any screenshots the hub provided. Imported mods keep local metadata; mods downloaded through the Mod Browser also keep a provenance record.</p>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-direction:column; gap:18px;">
+                <div>
+                  <div class="group-head"><div class="group-title">Source</div></div>
+                  <div class="boxed-list">
+                    <div class="row">
+                      <span class="leading-icon">
+                        <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h3.5v3.5M13 3l-6 6M7 4H4.5A1.5 1.5 0 0 0 3 5.5v6A1.5 1.5 0 0 0 4.5 13h6a1.5 1.5 0 0 0 1.5-1.5V9"/></svg>
+                      </span>
+                      <div class="r-main">
+                        <div class="r-title">overtake.gg/mods/mountain-pass-track-pack</div>
+                        <div class="r-sub">Recorded from Mod Browser · opens in system browser</div>
+                      </div>
+                      <span class="pill accent">Overtake.gg</span>
+                    </div>
+                  </div>
+                  <p class="hint">Imported local mods show “No source link recorded” here instead.</p>
+                </div>
+
+                <div>
+                  <div class="group-head"><div class="group-title">Details</div></div>
+                  <div class="boxed-list">
+                    <div class="row"><div class="r-main"><div class="r-title">Category</div></div><span class="r-sub">Tracks</span></div>
+                    <div class="row"><div class="r-main"><div class="r-title">Version</div></div><span class="r-sub">1.2</span></div>
+                    <div class="row"><div class="r-main"><div class="r-title">Size</div></div><span class="r-sub">245 MB</span></div>
+                    <div class="row"><div class="r-main"><div class="r-title">Installed from</div></div><span class="r-sub">Mod Browser</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div>Detail opens as a pushed navigation page with a back button in the header bar (GNOME HIG navigation pattern).</div>
+    <div>Original-page link appears only when provenance was recorded by the Mod Browser; no invented URLs.</div>
+    <div>Delete is a destructive action with a confirmation dialog (P1/P6); enabling/disabling uses the same switch as the card.</div>
+    <div>External links open in the user’s browser (URI portal), never inside the app by default.</div>
+  </div>
+</section>
+
+<!-- FRAME 6: MOD BROWSER -->
+<section class="frame" id="browser">
+  <div class="frame-head">
+    <h2>6 · Mod Browser — hubs, capability-driven filters &amp; mod list</h2>
+    <p>App-native browser over pluggable mod hubs (Overtake.gg shown first). The hub selector and filter row only expose capabilities that the selected hub supports. Results use the shared text-first rich-list rows (image-optional); every row has a visible Download button and a trailing chevron — clicking the row body opens its detail page.</p>
+  </div>
+  <div class="window">
+    <div class="split">
+      <div class="sidebar">
+        <div class="side-head">
+          <span class="side-title">Racing Sim Manager</span>
+          <div class="win-controls"><span class="wc min"></span><span class="wc max"></span><span class="wc close"></span></div>
+        </div>
+        <div class="side-scroll">
+          <div class="game-switch">
+            <div class="game-tile">A2</div>
+            <div class="game-meta"><div class="game-name">Automobilista 2</div><div class="game-sub">Steam · auto-detected</div></div>
+            <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+          </div>
+          <div class="nav-label">Manager</div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none"/></svg>
+            <span>ReShade Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>
+            <span>Mod Manager</span>
+          </div>
+          <div class="nav-item active">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+            <span>Mod Browser</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.4v3.6M8 5.1v.2"/></svg>
+            <span>Game info</span>
+          </div>
+        </div>
+        <div class="side-foot">Auto-discovery · 2 installed · 3 profiles known</div>
+      </div>
+
+      <div class="main">
+        <div class="main-head">
+          <div class="head-left"></div>
+          <div class="head-title">Mod Browser</div>
+          <div class="head-right">
+            <div class="activity-btn">
+              <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+              <span>Activity</span>
+            </div>
+            <button class="icon-btn"><svg class="ico" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
+          </div>
+        </div>
+
+        <div class="view">
+          <div class="card browser-controls">
+            <div class="filter-row">
+              <div class="dropdown">
+                <span class="pill accent">Hub</span> Overtake.gg
+                <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+              </div>
+              <div class="search-entry">
+                <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+                <span>Search Overtake.gg for Automobilista 2 mods…</span>
+              </div>
+              <button class="btn">Search</button>
+            </div>
+            <div class="filter-row">
+              <div class="dropdown">Game: Automobilista 2 <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span></div>
+              <div class="dropdown">Category: All <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span></div>
+              <div class="dropdown">Tags: Any <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span></div>
+              <div class="dropdown">Sort: Most downloaded <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span></div>
+              <span class="pill tbd">Capability-driven</span>
+            </div>
+          </div>
+          <div class="result-caption">
+            <span>Showing 1–6 of 4,218 mods from Overtake.gg</span>
+            <span>Filters the hub does not support are hidden; hub adapter provides query mapping</span>
+          </div>
+
+          <div class="item-list">
+            <div class="item-row">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">Mountain Pass Track Pack</div>
+                  <div class="item-tags"><span class="tag">Track</span><span class="tag">245 MB</span><span class="tag">Overtake.gg</span></div>
+                </div>
+                <div class="item-sub">by rallyfan · ★ 4.8 · 12.4k downloads</div>
+              </div>
+              <div class="item-suffix">
+                <button class="btn suggested small">
+                  <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+                  Download
+                </button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+
+            <div class="item-row">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">GT3 Livery Collection</div>
+                  <div class="item-tags"><span class="tag">Skins</span><span class="tag">118 MB</span><span class="tag">Overtake.gg</span></div>
+                </div>
+                <div class="item-sub">by liverylab · ★ 4.6 · 8.1k downloads</div>
+              </div>
+              <div class="item-suffix">
+                <button class="btn suggested small">
+                  <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+                  Download
+                </button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+
+            <div class="item-row">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">Clean HUD Overlay</div>
+                  <div class="item-tags"><span class="tag">HUD</span><span class="tag">12 MB</span><span class="tag">Overtake.gg</span></div>
+                </div>
+                <div class="item-sub">by cleandesk · ★ 4.7 · 4.7k downloads</div>
+              </div>
+              <div class="item-suffix">
+                <button class="btn suggested small">
+                  <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+                  Download
+                </button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+
+            <div class="item-row">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">Engine Audio Overhaul</div>
+                  <div class="item-tags"><span class="tag">Sound</span><span class="tag">64 MB</span><span class="tag">Overtake.gg</span></div>
+                </div>
+                <div class="item-sub">by revlab · ★ 4.4 · 3.2k downloads</div>
+              </div>
+              <div class="item-suffix">
+                <button class="btn suggested small">
+                  <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+                  Download
+                </button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+
+            <div class="item-row">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">Rally Stage Pack</div>
+                  <div class="item-tags"><span class="tag">Stages</span><span class="tag">310 MB</span><span class="tag">Overtake.gg</span></div>
+                </div>
+                <div class="item-sub">by gravelworks · ★ 4.5 · 6.5k downloads</div>
+              </div>
+              <div class="item-suffix">
+                <button class="btn suggested small">
+                  <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+                  Download
+                </button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+
+            <div class="item-row">
+              <div class="item-main">
+                <div class="item-head">
+                  <div class="item-title">Classic Cars Pack</div>
+                  <div class="item-tags"><span class="tag">Cars</span><span class="tag">402 MB</span><span class="tag">Overtake.gg</span></div>
+                </div>
+                <div class="item-sub">by historics · ★ 4.9 · 9.8k downloads</div>
+              </div>
+              <div class="item-suffix">
+                <button class="btn suggested small">
+                  <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+                  Download
+                </button>
+                <span class="row-chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div>Hub selector scales by adding hub adapters; Overtake.gg is the first proposed hub.</div>
+    <div>Search, filters and sort options are generated from the hub adapter’s capability matrix (unsupported controls hidden).</div>
+    <div>Results use the same rich-list rows as Mod Manager and ReShade presets; the Download button is visible on every row and never hidden behind a menu.</div>
+    <div>Clicking the row body (or its trailing chevron) pushes the mod info page; the Download button triggers the download directly.</div>
+    <div>Downloads are explicit user actions per P5, run through core with activity progress and provenance recording.</div>
+    <div>Hub APIs/terms, rate limits, authentication and download verification are open questions (R8).</div>
+  </div>
+</section>
+
+<!-- FRAME 7: MOD BROWSER DETAIL -->
+<section class="frame" id="browser-detail">
+  <div class="frame-head">
+    <h2>7 · Mod Browser — mod info page &amp; embedded site page</h2>
+    <p>Pushed navigation page for a hub result. Shows metadata fetched from the website, a clear Download button and an optional embedded full webpage view with an “Open on Website” fallback. No download button is hidden in a menu.</p>
+  </div>
+  <div class="window">
+    <div class="split">
+      <div class="sidebar">
+        <div class="side-head">
+          <span class="side-title">Racing Sim Manager</span>
+          <div class="win-controls"><span class="wc min"></span><span class="wc max"></span><span class="wc close"></span></div>
+        </div>
+        <div class="side-scroll">
+          <div class="game-switch">
+            <div class="game-tile">A2</div>
+            <div class="game-meta"><div class="game-name">Automobilista 2</div><div class="game-sub">Steam · auto-detected</div></div>
+            <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+          </div>
+          <div class="nav-label">Manager</div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none"/></svg>
+            <span>ReShade Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>
+            <span>Mod Manager</span>
+          </div>
+          <div class="nav-item active">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+            <span>Mod Browser</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.4v3.6M8 5.1v.2"/></svg>
+            <span>Game info</span>
+          </div>
+        </div>
+        <div class="side-foot">Auto-discovery · 2 installed · 3 profiles known</div>
+      </div>
+
+      <div class="main">
+        <div class="main-head">
+          <div class="head-left">
+            <button class="icon-btn"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8 10 12.5"/></svg></button>
+          </div>
+          <div class="head-title">Mod Details</div>
+          <div class="head-right">
+            <div class="activity-btn">
+              <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+              <span>Activity</span>
+            </div>
+            <button class="icon-btn"><svg class="ico" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
+          </div>
+        </div>
+
+        <div class="view">
+          <div class="clamp">
+            <div class="card hero-card">
+              <div class="hero-body">
+                <div class="hero-title">Mountain Pass Track Pack</div>
+                <div class="hero-sub">by rallyfan · Overtake.gg · ★ 4.8 · 12.4k downloads</div>
+                <div class="tag-row">
+                  <span class="tag">Track</span>
+                  <span class="tag">v1.2</span>
+                  <span class="tag">245 MB</span>
+                </div>
+                <div class="hero-actions">
+                  <button class="btn suggested">
+                    <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+                    Download
+                  </button>
+                  <button class="btn">
+                    Open on Website
+                    <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h3.5v3.5M13 3l-6 6M7 4H4.5A1.5 1.5 0 0 0 3 5.5v6A1.5 1.5 0 0 0 4.5 13h6a1.5 1.5 0 0 0 1.5-1.5V9"/></svg>
+                  </button>
+                  <span class="pill accent">via Overtake.gg</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="two-col">
+              <div style="display:flex; flex-direction:column; gap:18px;">
+                <div>
+                  <div class="group-head"><div class="group-title">About this mod</div></div>
+                  <div class="card" style="padding:14px; display:flex; flex-direction:column; gap:8px;">
+                    <p class="description">Description pulled from the hub: a fictional sample describing the track pack, its layouts, and installation notes. Metadata comes from the hub adapter; clicking Download fetches the mod into the Mod Manager with provenance recorded.</p>
+                    <div class="tag-row">
+                      <span class="tag">Screenshots from hub</span>
+                      <span class="tag">Changelog</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="group-head">
+                    <div>
+                      <div class="group-title">Full page from Overtake.gg</div>
+                      <div class="group-desc">Optional embedded website view; fallback is the system browser.</div>
+                    </div>
+                    <span class="pill tbd">Open question</span>
+                  </div>
+                  <div class="embed-frame">
+                    <div class="embed-bar">
+                      <span class="embed-url">https://www.overtake.gg/downloads/mountain-pass-track-pack.12345/</span>
+                      <button class="btn small">
+                        Open on Website
+                        <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h3.5v3.5M13 3l-6 6M7 4H4.5A1.5 1.5 0 0 0 3 5.5v6A1.5 1.5 0 0 0 4.5 13h6a1.5 1.5 0 0 0 1.5-1.5V9"/></svg>
+                      </button>
+                    </div>
+                    <div class="embed-body">
+                      <div class="embed-title">Mountain Pass Track Pack 1.2</div>
+                      <div class="tag-row">
+                        <span class="tag">Overview</span>
+                        <span class="tag">History</span>
+                        <span class="tag">Screenshots</span>
+                      </div>
+                      <div class="embed-line w80"></div>
+                      <div class="embed-line w65"></div>
+                      <div class="embed-line w50"></div>
+                      <p class="hint" style="margin:4px 0 0;">Placeholder for the actual website page (or a rich native info layout if embedding is rejected).</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-direction:column; gap:18px;">
+                <div>
+                  <div class="group-head"><div class="group-title">From the website</div></div>
+                  <div class="boxed-list">
+                    <div class="row"><div class="r-main"><div class="r-title">Game</div></div><span class="r-sub">Automobilista 2</span></div>
+                    <div class="row"><div class="r-main"><div class="r-title">Category</div></div><span class="r-sub">Tracks</span></div>
+                    <div class="row"><div class="r-main"><div class="r-title">Version</div></div><span class="r-sub">1.2</span></div>
+                    <div class="row"><div class="r-main"><div class="r-title">Last updated</div></div><span class="r-sub">Sample date</span></div>
+                    <div class="row"><div class="r-main"><div class="r-title">File size</div></div><span class="r-sub">245 MB</span></div>
+                    <div class="row"><div class="r-main"><div class="r-title">Downloads</div></div><span class="r-sub">12.4k</span></div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="group-head"><div class="group-title">Download behaviour</div></div>
+                  <div class="boxed-list">
+                    <div class="row">
+                      <span class="leading-icon">
+                        <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+                      </span>
+                      <div class="r-main">
+                        <div class="r-title">Shown in Activity</div>
+                        <div class="r-sub">Download progress and result appear in the activity surface</div>
+                      </div>
+                    </div>
+                    <div class="row">
+                      <span class="leading-icon">
+                        <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8"/></svg>
+                      </span>
+                      <div class="r-main">
+                        <div class="r-title">Added to Mod Manager</div>
+                        <div class="r-sub">Provenance URL recorded for the detail page; import is reversible</div>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="hint">Verification, archive safety and hub terms are open questions (R8/R10).</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div>Info page carries the source hub badge, author, stats and website metadata; Download is the suggested primary action.</div>
+    <div>“Open on Website” is always available; embedding the full site page is optional and flagged as an open decision (WebKitGTK, security, Flatpak).</div>
+    <div>Download from list and detail use the same core flow, showing progress in the Activity surface and producing a provenance record.</div>
+    <div>If embedding is rejected, the page still carries the hub’s description/metadata natively — no webpage dependency.</div>
+  </div>
+</section>
+
+<!-- FRAME 8: GAME INFO -->
+<section class="frame" id="game-info">
+  <div class="frame-head">
+    <h2>8 · Game info — informational page for the selected game</h2>
+    <p>A read-only overview of the selected game: name, version, Steam AppID, install and Proton prefix paths, plus ProtonDB/SteamDB links. Every path/link row carries a small button that opens it in the file manager or the internet browser; nothing on this page mutates game state.</p>
+  </div>
+  <div class="window">
+    <div class="split">
+      <div class="sidebar">
+        <div class="side-head">
+          <span class="side-title">Racing Sim Manager</span>
+          <div class="win-controls"><span class="wc min"></span><span class="wc max"></span><span class="wc close"></span></div>
+        </div>
+        <div class="side-scroll">
+          <div class="game-switch">
+            <div class="game-tile">A2</div>
+            <div class="game-meta"><div class="game-name">Automobilista 2</div><div class="game-sub">Steam · auto-detected</div></div>
+            <span class="chev"><svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+          </div>
+          <div class="nav-label">Manager</div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none"/></svg>
+            <span>ReShade Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>
+            <span>Mod Manager</span>
+          </div>
+          <div class="nav-item">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+            <span>Mod Browser</span>
+          </div>
+          <div class="nav-item active">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.4v3.6M8 5.1v.2"/></svg>
+            <span>Game info</span>
+          </div>
+        </div>
+        <div class="side-foot">Auto-discovery · 2 installed · 3 profiles known</div>
+      </div>
+
+      <div class="main">
+        <div class="main-head">
+          <div class="head-left"></div>
+          <div class="head-title">Game info</div>
+          <div class="head-right">
+            <div class="activity-btn">
+              <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 12.5h10"/></svg>
+              <span>Activity</span>
+            </div>
+            <button class="icon-btn"><svg class="ico" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
+          </div>
+        </div>
+
+        <div class="view">
+          <div class="clamp">
+            <div>
+              <div class="group-head">
+                <div>
+                  <div class="group-title">Automobilista 2</div>
+                  <div class="group-desc">Informational only — values come from auto-discovery and the game profile. Buttons open paths in the file manager and links in the internet browser.</div>
+                </div>
+              </div>
+              <div class="boxed-list">
+                <div class="row">
+                  <div class="r-main">
+                    <div class="r-title">Game name</div>
+                    <div class="r-sub">Automobilista 2</div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="r-main">
+                    <div class="r-title">Game version</div>
+                    <div class="r-sub">1.6.4.0 · Steam build</div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="r-main">
+                    <div class="r-title">Steam AppID</div>
+                    <div class="r-sub">987840</div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="r-main">
+                    <div class="r-title">Game install path</div>
+                    <div class="r-sub">/home/wagnrd/.local/share/Steam/steamapps/common/aaa2</div>
+                  </div>
+                  <button class="icon-btn small" title="Open in file manager">
+                    <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5a1 1 0 0 1 1-1h3l1.5 1.5h5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1h-9.5a1 1 0 0 1-1-1z"/></svg>
+                  </button>
+                </div>
+                <div class="row">
+                  <div class="r-main">
+                    <div class="r-title">Proton prefix path</div>
+                    <div class="r-sub">/home/wagnrd/.local/share/Steam/steamapps/compatdata/987840/pfx</div>
+                  </div>
+                  <button class="icon-btn small" title="Open in file manager">
+                    <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5a1 1 0 0 1 1-1h3l1.5 1.5h5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1h-9.5a1 1 0 0 1-1-1z"/></svg>
+                  </button>
+                </div>
+                <div class="row">
+                  <div class="r-main">
+                    <div class="r-title">ProtonDB</div>
+                    <div class="r-sub">protondb.com/app/987840</div>
+                  </div>
+                  <button class="icon-btn small" title="Open in internet browser">
+                    <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h3.5v3.5M13 3l-6 6M7 4H4.5A1.5 1.5 0 0 0 3 5.5v6A1.5 1.5 0 0 0 4.5 13h6a1.5 1.5 0 0 0 1.5-1.5V9"/></svg>
+                  </button>
+                </div>
+                <div class="row">
+                  <div class="r-main">
+                    <div class="r-title">SteamDB</div>
+                    <div class="r-sub">steamdb.info/app/987840</div>
+                  </div>
+                  <button class="icon-btn small" title="Open in internet browser">
+                    <svg class="ico sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h3.5v3.5M13 3l-6 6M7 4H4.5A1.5 1.5 0 0 0 3 5.5v6A1.5 1.5 0 0 0 4.5 13h6a1.5 1.5 0 0 0 1.5-1.5V9"/></svg>
+                  </button>
+                </div>
+              </div>
+              <p class="hint">Read-only surface: no mutations happen here. Per-game fields (version, AppID, paths) come from the game profile; fields a profile cannot provide are omitted rather than invented.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div>Informational only: every value is read from discovery/game-profile data; nothing here mutates game state.</div>
+    <div>Path rows open the folder in the system file manager; link rows open the system internet browser.</div>
+    <div>The Proton prefix row only appears for games running under Proton; native games omit it rather than showing a fake path.</div>
+    <div>Sits under Mod Browser in the sidebar nav; game context follows the global game switcher.</div>
+  </div>
+</section>
+
+</body>
+</html>

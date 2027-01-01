@@ -429,3 +429,25 @@ AMS2CM's source was surveyed on 2026-12-24 (specifics in the AMS2CM source map a
   (stock/GE), Lutris, Heroic; per-distro differences.
 - **R4 — Packaging survey:** AppImage vs. Flatpak vs. distro repos for our target users
   (informs decision D4).
+- **R5 — Assetto Corsa Rally (ACR) ground truth** `[needs-verification]`: Steam app id /
+  install layout / Proton prefix discovery; mod formats, install locations and
+  activation semantics; graphics API and ReShade proxy compatibility; how auto-discovery
+  should detect ACR. First multi-sim target after AMS2 (D14).
+- **R6 — ReShade version catalog & trust** `[needs-verification]`: where the version
+  list and metadata come from, checksum/signature verification, per-game recommended
+  version policy, update-check policy; defines how D8's single pinned version is
+  superseded by the ReShade Manager version picker (D15).
+- **R7 — ReShade presets, shortcuts & settings** `[needs-verification]`: per-game preset
+  storage/activation and import/delete semantics; shortcut storage and editability;
+  complete list of safe ReShade.ini/UI settings worth exposing; what is “other ReShade
+  settings” (D15).
+- **R8 — Mod hub integration (Overtake.gg first)** `[needs-verification]`: API vs
+  scraping, terms of service and licensing, capability matrix (search/filter/sort),
+  rate limits, download URL resolution, authentication (propose no accounts in v1),
+  archive verification/scanning and attribution requirements.
+- **R9 — Embedded website page** `[needs-verification]`: feasibility of embedding hub
+  pages (WebKitGTK dependency/licensing/Flatpak sandboxing/security) vs native metadata
+  display + “Open on Website” system-browser fallback (D15).
+- **R10 — Per-game mod semantics** `[needs-verification]`: AMS2 + ACR mod install
+  locations, packaging formats, activate/deactivate/delete behaviour, conflict
+  detection, backup/rollback and import formats; AC later (D14/D15).

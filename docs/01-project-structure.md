@@ -1,13 +1,16 @@
 # 01 — Project Structure
 
 - Status: **Phase 2 core + CLI + initial GUI shell landed, including pinned ReShade
-  auto-download and the GUI activity sidebar (2026-12-25)** — `core` implements the
-  ReShade installer, pinned verified download with progress callbacks, the `Session`
-  facade and status inspection (69 unit tests); `cli/` is the headless frontend over
-  `core` (12 unit tests); `gui/` is a real GTK4/libadwaita mod-manager-style shell over
-  `core` with placeholder preset rows and the download/install activity sidebar
-  (8 unit tests, D11/D12); layout per D1/D3/D4/D8/D9/D10/D11/D12. Update this file in
-  the same commit that changes the layout — rule I1.
+  auto-download and the GUI activity sidebar (2026-12-25); multi-sim multi-section design
+  landed (2027-01-01, D14/D15)** — `core` implements the ReShade installer, pinned
+  verified download with progress callbacks, the `Session` facade and status inspection
+  (69 unit tests); `cli/` is the headless frontend over `core` (12 unit tests); `gui/` is
+  a real GTK4/libadwaita mod-manager-style shell over `core` with placeholder preset rows
+  and the download/install activity sidebar (8 unit tests, D11/D12); layout per
+  D1/D3/D4/D8/D9/D10/D11/D12. Design only for now: `docs/06-multisim-ui-plan.md` and
+  `design/multisim-app-proposal.html` (game switcher + ReShade Manager, Mod Manager,
+  Mod Browser; not implemented in `gui/`/`core/` yet). Update this file in the same commit
+  that changes the layout — rule I1.
 
 ## Current layout (2027-01-01, Phase 2 core + CLI + initial GUI + design/ mockups)
 
@@ -56,11 +59,13 @@ ams2-tools/
 │   ├── 00-vision.md           # goals, vision, non-goals, roadmap
 │   ├── 01-project-structure.md# this file
 │   ├── 02-invariants.md       # invariants, oddities, traps
-│   ├── 03-domain-notes.md     # AMS2/Proton/Wine/ReShade facts (tagged)
+│   ├── 03-domain-notes.md     # AMS2/Proton/Wine/ReShade facts (tagged) + research R1–R10
 │   ├── 04-open-decisions.md   # decision log
-│   └── 05-reshade-parity.md   # remaining features/gaps vs. LeShade + reasons
+│   ├── 05-reshade-parity.md   # remaining features/gaps vs. LeShade + reasons
+│   └── 06-multisim-ui-plan.md # multi-sim scope, 3-section UI plan, open questions (D14/D15)
 └── design/                    # UI wireframe mockups — proposals only, not shipped UI (D13)
-    └── README.md              # mockup workflow + current proposals index
+    ├── README.md              # mockup workflow + current proposals index
+    └── multisim-app-proposal.html # multi-sim ReShade/Mod Manager/Mod Browser wireframe (D14/D15)
 ```
 
 Planned but **not yet created**: `packaging/flatpak/` (manifest, appdata, icon — D4).
@@ -246,7 +251,10 @@ domain logic:
 - **Not yet implemented (Phase 3+):** real preset/shader list + add/remove/edit/activate
   (must land in `core` with its inverse first, then replace placeholder rows), mod
   management, ReShade.ini fine editing, conflict-resolution wizard, Flatpak packaging
-  (D4; manifest needs `--share=network` for D8 auto-download and final app id).
+  (D4; manifest needs `--share=network` for D8 auto-download and final app id). The
+  designed multi-sim `AdwNavigationSplitView` shell (game switcher + ReShade Manager,
+  Mod Manager, Mod Browser) is planned in `docs/06-multisim-ui-plan.md` (D14/D15) and not
+  yet wired into `gui/`.
 - **Boundary:** GUI may display/select/render only — path derivation, payload
   validation, conflict resolution, hashing, state and mutations stay in `core`. Future
   features must land in `core` first with their inverse (P6), then be wired into the
@@ -260,7 +268,12 @@ wireframes, plus committed PNG renders) for reviewing layout and placement befor
 implementing it in `gui/`. Mockups are design artifacts only — not part of the Rust
 build, not wired into `gui/`/`core/`, and labeled as approximate wireframes, not the
 shipping UI. Workflow, formats and the current proposal index live in
-`design/README.md`; the decision is D13.
+`design/README.md`; the decision is D13. The current proposal is
+`design/multisim-app-proposal.html` (D14/D15; plan `docs/06-multisim-ui-plan.md`), which
+shows the multiple-sim shell and its sections (ReShade Manager, Mod Manager, Mod Browser,
+Game info); the older
+`preset-manager-proposal.html` / `preset-manager-optionA.svg` remain preset-component
+references and are superseded as shell proposals.
 
 ## Crate responsibilities (D3 — binding)
 

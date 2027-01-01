@@ -27,6 +27,10 @@ in `gui/`. The workflow was decided 2027-01-01 (decision **D13** in
 - **SVG** (`<feature>-<option>.svg`) when precise vector geometry matters; render to
   PNG on the host with `rsvg-convert -w 1800 <file>.svg -o <file>.png` and commit the
   PNG for quick viewing without a browser (also viewable via `tabs.open({ path })`).
+- **Per-frame PNG renders** (`screenshots/multisim-*.png`): produced on the host from the
+  mockup HTML with headless Firefox (`firefox --headless --screenshot`, 1420 px wide) plus
+  ImageMagick trim/crop per frame; regenerate them after editing the mockup so the
+  committed renders stay in sync (host execution rule applies).
 - **AI image generation is not usable here** (provider rejected with "Invalid
   credential", tested 2027-01-01) and is a poor fit for precise layout anyway.
 - Naming: `<feature>-proposal.html`, `<feature>-optionA.svg`/`.png`, etc.
@@ -35,8 +39,10 @@ in `gui/`. The workflow was decided 2027-01-01 (decision **D13** in
 
 | File | Proposes | Status |
 | --- | --- | --- |
-| `preset-manager-proposal.html` | Two layout options for the preset manager: **A** list + persistent activity sidebar (extends the current shell), **B** master/detail split view with activity in the header | proposal (2027-01-01) |
-| `preset-manager-optionA.svg` / `.png` | Option A only, precise vector version rendered to PNG | proposal (2027-01-01) |
+| `multisim-app-proposal.html` | Multi-sim app shell (GNOME HIG/libadwaita) with game switcher and four sections: ReShade Manager (installed: compact one-time install row + rich-list presets; not-installed: near-empty install-only page), Mod Manager (+ detail), Mod Browser (+ detail/optional embedded page), Game info (read-only game facts); presets, mods and browser results share text-first rich-list rows | proposal (2027-01-01, D14/D15); revised 2027-01-01 after owner feedback (text-first list rows, images optional, chevron navigation, scalable version picker); plan in `docs/06-multisim-ui-plan.md` |
+| `screenshots/multisim-01-overview-and-shell.png` … `multisim-08-game-info.png` | Per-frame PNG renders (1420 px wide) of `multisim-app-proposal.html` for quick viewing without a browser | regenerated 2027-01-01 after rich-list/version-picker, compact-install/not-installed and Game info revisions |
+| `preset-manager-proposal.html` | Two layout options for the preset manager: **A** list + persistent activity sidebar (extends the current shell), **B** master/detail split view with activity in the header | superseded at app-shell level by `multisim-app-proposal.html` (2027-01-01); kept as preset-component reference |
+| `preset-manager-optionA.svg` / `.png` | Option A only, precise vector version rendered to PNG | superseded at app-shell level (same as above) |
 
 ## When a mockup becomes real
 

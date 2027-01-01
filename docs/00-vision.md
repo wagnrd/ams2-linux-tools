@@ -1,6 +1,7 @@
 # 00 — Vision & Goals
 
-- Status: **active** (baseline created 2026-12-24)
+- Status: **active** (baseline created 2026-12-24; scope expanded to multi-sim per D14,
+  2027-01-01)
 - Owner decisions reflected here are recorded in `04-open-decisions.md`.
 
 ## Problem
@@ -13,6 +14,10 @@
   leave the game unlaunchable.
 - ReShade setup on Linux means injecting proxy DLLs / Vulkan layers into a game/prefix —
   awkward to do by hand (and some APIs need registry edits too).
+- The same problems repeat across racing sims on Linux. The owner wants one general
+  purpose mod + ReShade manager with auto-discovery and per-game profiles instead of a
+  single-sim tool: **AMS2 and Assetto Corsa Rally** are the first design targets and
+  **Assetto Corsa** is the next planned target (D14).
 - Existing tools prove the demand but miss the Linux-native mark:
   - **AMS2CM** ([OpenSimTools/AMS2CM][ams2cm]) — C#/.NET, Windows-oriented, one-click
     installation of AMS2 mods. MIT.
@@ -21,10 +26,14 @@
 
 ## Vision
 
-A small suite of **Linux-first tools for Automobilista 2** that make modding and graphics
-setup trivial, safe, and reversible. One repository hosting multiple tools that share a
-single core of hard-won knowledge: where AMS2 lives on this machine, how its prefixes
-work, what its mod formats are, and how ReShade attaches to it.
+A Linux-first **mod and ReShade manager for racing sims** that makes modding and graphics
+setup trivial, safe, and reversible. It starts from deep AMS2 knowledge and scales to
+unlimited sims through auto-discovered game profiles and hub adapters (D14/D15). One
+repository hosts one app with three manager sections plus an informational page —
+**ReShade Manager, Mod Manager, Mod Browser, Game info** — sharing a single core of
+hard-won knowledge: where each game lives on this
+machine, how its prefixes work, what its mod formats are, and how ReShade attaches to
+it.
 
 ## Goals
 
@@ -33,8 +42,9 @@ work, what its mod formats are, and how ReShade attaches to it.
 - **G2 — Safety & reversibility.** Never destroy user data or game files without backup
   or explicit confirmation; every mutating operation is undoable or logged (see
   `02-invariants.md` P1–P6).
-- **G3 — AMS2-specific defaults, generic hooks.** Defaults tuned for AMS2, but the core
-  should not make it impossible to support other Reiza titles or sims later.
+- **G3 — Game-agnostic core, per-game profiles.** Game-specific defaults and semantics
+  live in pluggable profiles: AMS2 first, Assetto Corsa Rally next, Assetto Corsa later,
+  and no fixed limit on supported sims (D14). Adding a sim must not fork the UI or core.
 - **G4 — Distributable.** Plan for real Linux distribution (AppImage/Flatpak/distro
   packaging) from early on, not as an afterthought.
 - **G5 — Documented knowledge base.** This `docs/` tree *is* a deliverable: every future
@@ -42,7 +52,8 @@ work, what its mod formats are, and how ReShade attaches to it.
 
 ## Non-goals (for now)
 
-- Not a game launcher replacement; not a mod store or host.
+- Not a game launcher replacement; not a mod store or host (the Mod Browser is a client
+  for external hubs).
 - No piracy support; tools operate on legally obtained game files and mods.
 - No commitment to Windows support (Linux is the target; Wine/Proton paths are our
   domain, but the *user experience* target is Linux desktops).
@@ -60,6 +71,8 @@ work, what its mod formats are, and how ReShade attaches to it.
 | Frontend coverage: GUI has all functionality; CLI covers basic install/uninstall/check/etc.; fine editing and multi-step processes are GUI-only; CLI-complex features must be flagged to the owner, who decides | `04-open-decisions.md` D10 |
 | Initial GUI shell (GTK4/libadwaita over `core::Session`, startup ReShade status, install/uninstall flows, placeholder presets) and pinned GUI deps | `04-open-decisions.md` D11 |
 | GUI activity sidebar: header progress button, width-morphing left sidebar (overlay narrow / push-wide), per-download/install cards and progress callbacks | `04-open-decisions.md` D12 |
+| Multi-sim scope: general-purpose mod/ReShade manager with auto-discovery + game profiles; AMS2 + ACR first, AC next | `04-open-decisions.md` D14 |
+| Three-section app direction (ReShade Manager, Mod Manager, Mod Browser) and GNOME HIG/libadwaita mockup | `04-open-decisions.md` D15; `06-multisim-ui-plan.md` |
 | Safety invariants bind all future code | `02-invariants.md` |
 
 ## Roadmap (sketch — evolves in `04-open-decisions.md`)
@@ -83,10 +96,15 @@ work, what its mod formats are, and how ReShade attaches to it.
   sidebar. Remaining: real in-game verification under Proton; optional
   `d3dcompiler_47.dll` acquisition (D8 piece still open); LeShade parity gaps tracked in
   `05-reshade-parity.md`.
-- **Phase 3 — mod manager + full unified GUI** (reuses core safety machinery and
-  `core::Session`; GUI calls the same core API as CLI): initial shell landed 2026-12-25
-  (D11). Still to come: core-first real ReShade preset/shader management (add/remove/
-  edit/activate + inverse, replacing placeholder rows), AMS2 mod management, fine
+- **Phase 3 — multi-sim app + mod manager + full unified GUI** (reuses core safety
+  machinery and `core::Session`; GUI calls the same core API as CLI): initial AMS2 shell
+  landed 2026-12-25 (D11). Multi-sim design landed 2027-01-01 (D14/D15): manager sections
+  ReShade Manager, Mod Manager, Mod Browser plus informational Game info, with game
+  switcher; wireframe in
+  `design/multisim-app-proposal.html` and plan in `docs/06-multisim-ui-plan.md`. Still to
+  come: core-first real ReShade preset/shader/version management (add/remove/edit/
+  activate/version picker + inverses, replacing placeholder rows), game-profile
+  abstraction and ACR support (R5), mod management, hub integration (R8), fine
   INI/preset editing, conflict-resolution workflows. Per D10 the GUI is the complete
   frontend (all features), while the CLI keeps the basic headless operations and flags
   anything too complex for it to the owner.

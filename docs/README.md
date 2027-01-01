@@ -18,6 +18,7 @@ no silent decisions, tag domain facts, keep the index below honest).
 | [`03-domain-notes.md`](03-domain-notes.md) | AMS2 / Steam / Proton / Wine / ReShade facts (tagged), reference-implementation notes, research backlog | a domain fact is learned or an assumption is confirmed/refuted |
 | [`04-open-decisions.md`](04-open-decisions.md) | Decision log: decided, deferred, and open questions | any decision is made or deferred |
 | [`05-reshade-parity.md`](05-reshade-parity.md) | Remaining ReShade features/gaps vs. LeShade, with reasons for intentional omissions | a gap is closed, added, or its status/reason changes |
+| [`06-multisim-ui-plan.md`](06-multisim-ui-plan.md) | Multi-sim scope, multi-section UI plan (ReShade Manager / Mod Manager / Mod Browser / Game info), scaling model, open questions (D14/D15) | the multi-sim design/plan advances or an open question is settled |
 | [`../design/README.md`](../design/README.md) | UI wireframe mockups (`design/` folder): workflow, formats, current proposals (D13) | a mockup is added, implemented, or superseded |
 
 ## Reading order for a fresh prompt
@@ -30,3 +31,4 @@ no silent decisions, tag domain facts, keep the index below honest).
 5. `03-domain-notes.md` — what we believe about the domain, and what we still need to verify.
 6. `01-project-structure.md` — where things live.
 7. `05-reshade-parity.md` — what the ReShade feature covers vs. LeShade and why gaps exist.
+8. `06-multisim-ui-plan.md` — multi-sim scope, multi-section UI plan (… + Game info), open questions (D14/D15).
