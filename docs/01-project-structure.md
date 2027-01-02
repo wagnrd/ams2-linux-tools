@@ -2,7 +2,8 @@
 
 - Status: **Phase 2 core + CLI + initial GUI shell landed, including pinned ReShade
   auto-download and the GUI activity sidebar (2026-12-25); multi-sim multi-section design
-  landed (2027-01-01, D14/D15)** — `core` implements the ReShade installer, pinned
+  landed (2027-01-01, D14/D15); GUI shell redesign planned (2027-01-01, D16,
+  `plans/01-multisim-ui-shell-redesign.md`)** — `core` implements the ReShade installer, pinned
   verified download with progress callbacks, the `Session` facade and status inspection
   (69 unit tests); `cli/` is the headless frontend over `core` (12 unit tests); `gui/` is
   a real GTK4/libadwaita mod-manager-style shell over `core` with placeholder preset rows
@@ -63,9 +64,12 @@ ams2-tools/
 │   ├── 04-open-decisions.md   # decision log
 │   ├── 05-reshade-parity.md   # remaining features/gaps vs. LeShade + reasons
 │   └── 06-multisim-ui-plan.md # multi-sim scope, 3-section UI plan, open questions (D14/D15)
-└── design/                    # UI wireframe mockups — proposals only, not shipped UI (D13)
-    ├── README.md              # mockup workflow + current proposals index
-    └── multisim-app-proposal.html # multi-sim ReShade/Mod Manager/Mod Browser wireframe (D14/D15)
+├── design/                    # UI wireframe mockups — proposals only, not shipped UI (D13)
+│   ├── README.md              # mockup workflow + current proposals index
+│   └── multisim-app-proposal.html # multi-sim ReShade/Mod Manager/Mod Browser wireframe (D14/D15)
+└── plans/                     # detailed implementation plans (work briefs, numbered)
+    ├── README.md              # plans index + rules
+    └── 01-multisim-ui-shell-redesign.md # GUI shell → multi-sim mockup, layout/navigation only (D16)
 ```
 
 Planned but **not yet created**: `packaging/flatpak/` (manifest, appdata, icon — D4).
@@ -253,8 +257,9 @@ domain logic:
   management, ReShade.ini fine editing, conflict-resolution wizard, Flatpak packaging
   (D4; manifest needs `--share=network` for D8 auto-download and final app id). The
   designed multi-sim `AdwNavigationSplitView` shell (game switcher + ReShade Manager,
-  Mod Manager, Mod Browser) is planned in `docs/06-multisim-ui-plan.md` (D14/D15) and not
-  yet wired into `gui/`.
+  Mod Manager, Mod Browser, Game info) is planned in `docs/06-multisim-ui-plan.md`
+  (D14/D15) with the implementation brief in `plans/01-multisim-ui-shell-redesign.md`
+  (D16) and not yet wired into `gui/`.
 - **Boundary:** GUI may display/select/render only — path derivation, payload
   validation, conflict resolution, hashing, state and mutations stay in `core`. Future
   features must land in `core` first with their inverse (P6), then be wired into the

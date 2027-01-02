@@ -3,7 +3,8 @@
 - Status: **design plan / proposal (2027-01-01)** — no implementation yet. Canonical
   decisions: **D14** (multi-sim scope) and **D15** (multi-section app & UI direction) in
   `04-open-decisions.md`. Wireframe: [`../design/multisim-app-proposal.html`](../design/multisim-app-proposal.html)
-  (see `design/README.md`, D13).
+  (see `design/README.md`, D13). The GUI-shell implementation brief (layout/navigation
+  only phase, D16) is [`../plans/01-multisim-ui-shell-redesign.md`](../plans/01-multisim-ui-shell-redesign.md).
 - Purpose: preserve the layout, scope and UX decisions discussed on 2027-01-01 so the
   multi-sim redesign can be implemented later without losing intent. This file is the
   working plan; settled decisions belong in `04-open-decisions.md` and shared domain

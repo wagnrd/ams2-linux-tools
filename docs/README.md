@@ -20,6 +20,7 @@ no silent decisions, tag domain facts, keep the index below honest).
 | [`05-reshade-parity.md`](05-reshade-parity.md) | Remaining ReShade features/gaps vs. LeShade, with reasons for intentional omissions | a gap is closed, added, or its status/reason changes |
 | [`06-multisim-ui-plan.md`](06-multisim-ui-plan.md) | Multi-sim scope, multi-section UI plan (ReShade Manager / Mod Manager / Mod Browser / Game info), scaling model, open questions (D14/D15) | the multi-sim design/plan advances or an open question is settled |
 | [`../design/README.md`](../design/README.md) | UI wireframe mockups (`design/` folder): workflow, formats, current proposals (D13) | a mockup is added, implemented, or superseded |
+| [`../plans/README.md`](../plans/README.md) | Detailed implementation plans (`plans/` folder): numbered work briefs written before a change (e.g. `01-multisim-ui-shell-redesign.md`, D16) | a plan is added, implemented, or superseded |
 
 ## Reading order for a fresh prompt
 

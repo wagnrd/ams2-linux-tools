@@ -75,6 +75,7 @@ be able to orient themselves from these files alone. The rules:
 | Multi-sim plan: game profiles, ReShade Manager / Mod Manager / Mod Browser / Game info, open questions | `docs/06-multisim-ui-plan.md` |
 | Documentation map and maintenance rules | `docs/README.md` |
 | UI layout proposals / wireframe mockups before implementation | `design/README.md` (D13) |
+| Implementation plans: detailed work briefs written before a change | `plans/README.md` |
 
 ## Change checklist (run before committing)
 

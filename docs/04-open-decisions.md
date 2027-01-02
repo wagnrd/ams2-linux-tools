@@ -548,3 +548,45 @@ recorded here.
 - Consequences: future implementation needs core game-profile/hub-adapter APIs and
   state-schema changes with inverses and tests; browser/embedding/version-catalog
   decisions are deliberately left open (R5–R10, `docs/06-multisim-ui-plan.md` §5).
+
+## D16 — Multi-sim UI shell redesign phase: scope & layout decisions — **decided** (2027-01-01)
+
+- Context: the owner asked for a detailed implementation plan (`plans/`) to redesign the
+  GTK4/libadwaita GUI shell to the D14/D15 mockup — layout/navigation only, no new
+  functionality. Clarifying questions were put to the owner on 2027-01-01 and answered;
+  the plan is `plans/01-multisim-ui-shell-redesign.md`.
+- Decision (owner, 2027-01-01):
+  - **Unimplemented sections:** Mod Manager and Mod Browser appear in the sidebar and open
+    honest `AdwStatusPage` placeholder pages ("not implemented yet"); all four sidebar
+    entries are visible from the start.
+  - **Unsupported mockup controls are omitted, not faked:** no preset import/delete, no
+    shortcuts, no ReShade-settings rows, no multi-version picker, no "Add game manually…".
+    The three placeholder preset rows (D11) are kept, restyled in the rich-list pattern.
+  - **Game switcher:** AMS2-only popover (Automobilista 2 entry + "Rescan games" mapped to
+    the existing status reload); manual add omitted until multi-game discovery exists.
+  - **ReShade version:** single-entry dropdown (ReShade 6.9.1) with a note that only the
+    pinned version is supported; the searchable catalog stays a design-level idea until
+    R6 is decided (D8 pin unchanged).
+  - **Game info page:** close to the mockup — existing discovery rows plus Steam AppID and
+    derived ProtonDB/SteamDB links with open buttons; game version omitted (core has no
+    data for it; never invent fields).
+  - **Activity surface:** stays the single D12 global surface but moves to a **right-hand
+    panel** (outer `AdwOverlaySplitView`, `sidebar-position = End`); model, indicators,
+    progress polling and busy-button behavior unchanged.
+  - **"Game & Status Details" dialog removed:** the full ReShade status rows move to a
+    "ReShade status" group on the Game info page.
+- Scope guard: layout/navigation only — no `core`/`cli` changes, no new dependencies or
+  feature flags (verified 2027-01-01 against the pinned bindings: everything needed is
+  available under `gtk4 =0.11.5` feature `v4_10` + `libadwaita =0.9.2` features
+  `v1_5`/`gtk_v4_10`), no new functionality. Known deliberate deviations from the mockup
+  (e.g. neutral `AdwBanner` styling instead of the mockup's colored banner) are listed in
+  the plan (§6/§13) for owner review during implementation.
+- Owner follow-up (2027-01-01): the neutral `AdwBanner` styling is explicitly approved —
+  the D11 red/green status label is replaced by the banner title text; no colored banner
+  is required.
+- Rationale: lands the D15 shell with only existing, tested behavior so the layout can be
+  validated live before the riskier core work (mod management, hubs, version catalog)
+  begins; nothing is faked beyond the already-agreed placeholder presets.
+- Revisit trigger: real preset/mod management lands (replace placeholders); R6 (version
+  catalog) decided; multi-game discovery implemented; app rename (D14 open follow-up);
+  Flatpak packaging (D4) — portal behavior for open-folder/open-link buttons to verify.

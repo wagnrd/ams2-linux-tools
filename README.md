@@ -111,6 +111,8 @@ core/           # crate: all domain logic (zero GUI deps) — P1–P6 live + tes
 cli/            # crate: headless `ams2-tools` CLI over core::Session
 gui/            # crate: GTK4/libadwaita mod-manager-style GUI over core::Session
 docs/           # project memory: vision, structure, invariants, domain notes, decisions, parity
+design/         # UI wireframe mockups (proposals only, not shipped UI)
+plans/          # detailed implementation plans (numbered work briefs)
 LICENSE         # MIT
 ```
 
